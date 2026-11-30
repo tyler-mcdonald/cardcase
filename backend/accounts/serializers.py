@@ -54,7 +54,8 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
             raise serializers.ValidationError(
                 "Use initial_balance to set the balance when creating an account."
             )
-        if abs(value - self._current_balance(self.instance)) > MAX_TRANSACTION_AMOUNT:
+        change = value - self._current_balance(self.instance)
+        if abs(change) > MAX_TRANSACTION_AMOUNT:
             raise serializers.ValidationError(
                 f"Ensure the balance changes by no more than {MAX_TRANSACTION_AMOUNT}."
             )
