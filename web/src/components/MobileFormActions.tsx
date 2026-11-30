@@ -1,8 +1,7 @@
-import { SimpleGrid, Stack } from "@mantine/core";
 import type { ReactNode } from "react";
 import classes from "./MobileFormActions.module.css";
 
-/** Action bar stuck to the bottom of a full-screen mobile form. */
+/** Cancel/Save bar stuck to the bottom of a full-screen mobile form. */
 export function MobileFormActions({
   submitButton,
   cancelButton,
@@ -13,12 +12,12 @@ export function MobileFormActions({
   deleteButton?: ReactNode;
 }) {
   return (
-    <Stack gap="xs" className={classes.bar}>
-      {submitButton}
-      <SimpleGrid cols={deleteButton ? 2 : 1} spacing="xs">
+    <div className={classes.bar}>
+      <div className={classes.row}>
         {cancelButton}
-        {deleteButton}
-      </SimpleGrid>
-    </Stack>
+        {submitButton}
+      </div>
+      {deleteButton}
+    </div>
   );
 }

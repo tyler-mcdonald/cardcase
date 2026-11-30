@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { DeleteConfirmation } from "@/components/DeleteConfirmation";
 import { AccountForm } from "./AccountForm";
+import classes from "./EditAccountModal.module.css";
 import { describeBalance } from "./format";
 import { useDeleteAccount, useUpdateAccount } from "./queries";
 import type { Account, AccountInput, AccountUpdate } from "./types";
@@ -143,8 +144,8 @@ function EditAccountContent({
             onCancel={cancelDelete}
           />
         )}
-        <div hidden={confirmingDelete}>
-          <Stack>
+        <div hidden={confirmingDelete} className={classes.editor}>
+          <Stack className={classes.fields}>
             <TextInput
               label="Balance"
               description="Changes only through transactions."

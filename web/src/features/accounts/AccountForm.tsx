@@ -3,13 +3,13 @@ import {
   Group,
   Input,
   SegmentedControl,
-  Stack,
   TextInput,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
 import { isNotEmpty, useForm } from "@mantine/form";
 import { type ReactNode, useEffect } from "react";
 import { FormError } from "@/components/FormError";
+import { MobileFormActions } from "@/components/MobileFormActions";
 import { MoneyInput } from "@/components/MoneyInput";
 import { BrandNameInput } from "@/features/brands/BrandNameInput";
 import type { Brand } from "@/features/brands/types";
@@ -99,69 +99,67 @@ export function AccountForm({
   );
 
   return (
-    <form onSubmit={form.onSubmit(onSubmit)}>
-      <Stack>
-        <BrandNameInput
-          label="Name"
+    <form className={classes.form} onSubmit={form.onSubmit(onSubmit)}>
+      <BrandNameInput
+        label="Name"
+        required
+        maxLength={255}
+        data-autofocus={autoFocus || undefined}
+        {...form.getInputProps("name")}
+        value={form.values.name}
+        onChange={handleNameChange}
+        onBrandSelect={handleBrandSelect}
+      />
+      <Input.Wrapper
+        label="Type"
+        required
+        error={typeError}
+        description={
+          typeLocked ? "Type can't be changed after creation." : undefined
+        }
+      >
+        <SegmentedControl
+          fullWidth
+          disabled={typeLocked}
+          classNames={{ input: classes.typeInput, label: classes.typeLabel }}
+          data={TYPE_OPTIONS}
+          color={ACCOUNT_TYPE_DISPLAY[form.values.type].selectorColor}
+          {...typeInputProps}
+        />
+      </Input.Wrapper>
+      {showInitialBalance && (
+        <MoneyInput
+          label="Initial balance"
           required
-          maxLength={255}
-          data-autofocus={autoFocus || undefined}
-          {...form.getInputProps("name")}
-          value={form.values.name}
-          onChange={handleNameChange}
-          onBrandSelect={handleBrandSelect}
+          {...form.getInputProps("initial_balance")}
         />
-        <Input.Wrapper
-          label="Type"
-          required
-          error={typeError}
-          description={
-            typeLocked ? "Type can't be changed after creation." : undefined
-          }
-        >
-          <SegmentedControl
-            fullWidth
-            disabled={typeLocked}
-            classNames={{ input: classes.typeInput, label: classes.typeLabel }}
-            data={TYPE_OPTIONS}
-            color={ACCOUNT_TYPE_DISPLAY[form.values.type].selectorColor}
-            {...typeInputProps}
-          />
-        </Input.Wrapper>
-        {showInitialBalance && (
-          <MoneyInput
-            label="Initial balance"
-            required
-            {...form.getInputProps("initial_balance")}
-          />
-        )}
-        <DateInput
-          label="Expiration date"
-          description="Optional — leave blank if it doesn't expire."
-          clearable
-          valueFormat="MMM D, YYYY"
-          {...form.getInputProps("expires_on")}
+      )}
+      <DateInput
+        label="Expiration date"
+        description="Optional — leave blank if it doesn't expire."
+        clearable
+        valueFormat="MMM D, YYYY"
+        {...form.getInputProps("expires_on")}
+      />
+      <TextInput
+        label="Description"
+        maxLength={1000}
+        {...form.getInputProps("description")}
+      />
+      {formError && <FormError message={formError} />}
+      {isMobile ? (
+        <MobileFormActions
+          submitButton={submitButton}
+          cancelButton={cancelButton}
+          deleteButton={secondaryAction}
         />
-        <TextInput
-          label="Description"
-          maxLength={1000}
-          {...form.getInputProps("description")}
+      ) : (
+        <DesktopFormActions
+          submitButton={submitButton}
+          cancelButton={cancelButton}
+          secondaryAction={secondaryAction}
         />
-        {formError && <FormError message={formError} />}
-        {isMobile ? (
-          <MobileFormActions
-            submitButton={submitButton}
-            cancelButton={cancelButton}
-            secondaryAction={secondaryAction}
-          />
-        ) : (
-          <DesktopFormActions
-            submitButton={submitButton}
-            cancelButton={cancelButton}
-            secondaryAction={secondaryAction}
-          />
-        )}
-      </Stack>
+      )}
     </form>
   );
 }
@@ -171,20 +169,6 @@ type FormActionsProps = {
   cancelButton: ReactNode;
   secondaryAction?: ReactNode;
 };
-
-function MobileFormActions({
-  submitButton,
-  cancelButton,
-  secondaryAction,
-}: FormActionsProps) {
-  return (
-    <Stack gap="xs">
-      {submitButton}
-      {cancelButton}
-      {secondaryAction}
-    </Stack>
-  );
-}
 
 function DesktopFormActions({
   submitButton,
