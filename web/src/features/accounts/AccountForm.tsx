@@ -111,71 +111,74 @@ export function AccountForm({
   );
 
   return (
-    <form onSubmit={form.onSubmit(onSubmit)}>
-      <Stack>
-        {balanceMode === "editable" && <EditableBalanceField form={form} />}
-        <BrandNameInput
-          label="Name"
+    <Stack
+      flex={1}
+      renderRoot={(props) => (
+        <form {...props} onSubmit={form.onSubmit(onSubmit)} />
+      )}
+    >
+      {balanceMode === "editable" && <EditableBalanceField form={form} />}
+      <BrandNameInput
+        label="Name"
+        required
+        maxLength={255}
+        data-autofocus={autoFocus || undefined}
+        {...form.getInputProps("name")}
+        value={form.values.name}
+        onChange={handleNameChange}
+        onBrandSelect={handleBrandSelect}
+      />
+      <Input.Wrapper
+        label="Type"
+        required
+        error={typeError}
+        description={
+          typeLocked ? "Type can't be changed after creation." : undefined
+        }
+      >
+        <SegmentedControl
+          fullWidth
+          disabled={typeLocked}
+          classNames={{ input: classes.typeInput, label: classes.typeLabel }}
+          data={TYPE_OPTIONS}
+          color={ACCOUNT_TYPE_DISPLAY[form.values.type].selectorColor}
+          {...typeInputProps}
+        />
+      </Input.Wrapper>
+      {balanceMode === "initial" && (
+        <MoneyInput
+          label={BALANCE_LABELS.initial}
           required
-          maxLength={255}
-          data-autofocus={autoFocus || undefined}
-          {...form.getInputProps("name")}
-          value={form.values.name}
-          onChange={handleNameChange}
-          onBrandSelect={handleBrandSelect}
+          {...form.getInputProps("balance")}
         />
-        <Input.Wrapper
-          label="Type"
-          required
-          error={typeError}
-          description={
-            typeLocked ? "Type can't be changed after creation." : undefined
-          }
-        >
-          <SegmentedControl
-            fullWidth
-            disabled={typeLocked}
-            classNames={{ input: classes.typeInput, label: classes.typeLabel }}
-            data={TYPE_OPTIONS}
-            color={ACCOUNT_TYPE_DISPLAY[form.values.type].selectorColor}
-            {...typeInputProps}
-          />
-        </Input.Wrapper>
-        {balanceMode === "initial" && (
-          <MoneyInput
-            label={BALANCE_LABELS.initial}
-            required
-            {...form.getInputProps("balance")}
-          />
-        )}
-        <DateInput
-          label="Expiration date"
-          description="Optional — leave blank if it doesn't expire."
-          clearable
-          valueFormat="MMM D, YYYY"
-          {...form.getInputProps("expires_on")}
+      )}
+      <DateInput
+        label="Expiration date"
+        description="Optional — leave blank if it doesn't expire."
+        clearable
+        valueFormat="MMM D, YYYY"
+        {...form.getInputProps("expires_on")}
+      />
+      <TextInput
+        label="Description"
+        maxLength={1000}
+        {...form.getInputProps("description")}
+      />
+      {formError && <FormError message={formError} />}
+      {isMobile ? (
+        <MobileFormActions
+          submitButton={submitButton}
+          cancelButton={cancelButton}
+          secondaryAction={secondaryAction}
         />
-        <TextInput
-          label="Description"
-          maxLength={1000}
-          {...form.getInputProps("description")}
+      ) : (
+        <DesktopFormActions
+          submitButton={submitButton}
+          cancelButton={cancelButton}
+          secondaryAction={secondaryAction}
         />
-        {formError && <FormError message={formError} />}
-        {isMobile ? (
-          <MobileFormActions
-            submitButton={submitButton}
-            cancelButton={cancelButton}
-            secondaryAction={secondaryAction}
-          />
-        ) : (
-          <DesktopFormActions
-            submitButton={submitButton}
-            cancelButton={cancelButton}
-            secondaryAction={secondaryAction}
-          />
-        )}
-      </Stack>
-    </form>
+      )}
+    </Stack>
   );
 }
 
