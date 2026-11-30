@@ -3,17 +3,29 @@ updates:
   - package-ecosystem: npm
     directory: /web
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       web:
+        update-types: ["minor", "patch"]
+      web-major:
+        update-types: ["major"]
+      web-security:
+        applies-to: security-updates
         patterns: ["*"]
 
   - package-ecosystem: uv
     directory: /backend
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       backend:
+        update-types: ["minor", "patch"]
+      backend-major:
+        update-types: ["major"]
+      backend-security:
+        applies-to: security-updates
         patterns: ["*"]
 
   - package-ecosystem: docker
@@ -21,33 +33,45 @@ updates:
       - /backend
       - /web
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       docker:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      docker-major:
+        update-types: ["major"]
 
   - package-ecosystem: docker-compose
     directory: /backend
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       docker-compose:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      docker-compose-major:
+        update-types: ["major"]
 
   - package-ecosystem: github-actions
     directories:
       - /
       - /.github/actions/*
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       actions:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      actions-major:
+        update-types: ["major"]
 
   - package-ecosystem: pre-commit
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       pre-commit:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
+      pre-commit-major:
+        update-types: ["major"]
