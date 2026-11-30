@@ -8,7 +8,7 @@ from django.db import models
 from django.utils import timezone
 
 MAX_ACCOUNTS_PER_USER = 250
-MAX_TRANSACTION_AMOUNT = Decimal("99999999.99")
+MAX_TRANSACTION_AMOUNT = Decimal("99_999_999.99")
 
 
 class AccountManager(models.Manager["Account"]):
