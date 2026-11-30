@@ -66,30 +66,28 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
         validated_data.pop("balance", None)
         initial_balance = validated_data.pop("initial_balance")
         account = super().create(validated_data)
-        if initial_balance > 0:
-            Transaction.objects.create(
-                account=account,
-                amount=initial_balance,
-                description="Initial balance",
-                occurred_on=timezone.localdate(),
-            )
+        self._record_transaction(account, initial_balance, "Initial balance")
         return account
 
     def update(self, instance: Account, validated_data: dict[str, Any]) -> Account:
         balance = validated_data.pop("balance", None)
-        balance_change = (
-            Decimal(0) if balance is None else self._balance_change(instance, balance)
-        )
         account = super().update(instance, validated_data)
-        self._record_balance_adjustment(account, balance_change)
+        self._adjust_balance(account, balance)
         return account
 
-    def _record_balance_adjustment(self, account: Account, change: Decimal) -> None:
-        if change != 0:
+    def _adjust_balance(self, account: Account, balance: Decimal | None) -> None:
+        if balance is not None:
+            change = self._balance_change(account, balance)
+            self._record_transaction(account, change, "Manual Balance Adjustment")
+
+    def _record_transaction(
+        self, account: Account, amount: Decimal, description: str
+    ) -> None:
+        if amount != 0:
             Transaction.objects.create(
                 account=account,
-                amount=change,
-                description="Manual Balance Adjustment",
+                amount=amount,
+                description=description,
                 occurred_on=timezone.localdate(),
             )
 
