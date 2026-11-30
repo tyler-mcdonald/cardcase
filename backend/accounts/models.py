@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 from typing import ClassVar
 
 from django.conf import settings
@@ -7,6 +8,7 @@ from django.db import models
 from django.utils import timezone
 
 MAX_ACCOUNTS_PER_USER = 250
+MAX_TRANSACTION_AMOUNT = Decimal("99_999_999.99")
 
 
 class AccountManager(models.Manager["Account"]):
@@ -47,6 +49,22 @@ class Account(models.Model):
     def soft_delete(self) -> None:
         self.deleted_at = timezone.now()
         self.save(update_fields=["deleted_at", "updated_at"])
+
+    def record_initial_balance(self, amount: Decimal) -> None:
+        self._record_transaction(amount, "Initial balance")
+
+    def adjust_balance(self, change: Decimal) -> None:
+        self._record_transaction(change, "Manual Balance Adjustment")
+
+    def _record_transaction(self, amount: Decimal, description: str) -> None:
+        """Record a transaction dated today, skipping zero amounts."""
+        if amount != 0:
+            Transaction.objects.create(
+                account=self,
+                amount=amount,
+                description=description,
+                occurred_on=timezone.localdate(),
+            )
 
 
 class Transaction(models.Model):

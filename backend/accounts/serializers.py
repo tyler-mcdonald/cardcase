@@ -1,17 +1,16 @@
-from decimal import Decimal
+from decimal import Decimal, DefaultContext
 from typing import Any, ClassVar
 
-from django.utils import timezone
 from rest_framework import serializers
 
-from .models import MAX_ACCOUNTS_PER_USER, Account, Transaction
+from .models import MAX_ACCOUNTS_PER_USER, MAX_TRANSACTION_AMOUNT, Account, Transaction
 
 _AMOUNT_FIELD = Transaction._meta.get_field("amount")
 
 
 class AccountSerializer(serializers.ModelSerializer[Account]):
     balance = serializers.DecimalField(
-        max_digits=None, decimal_places=2, read_only=True
+        max_digits=DefaultContext.prec, decimal_places=2, required=False
     )
     initial_balance = serializers.DecimalField(
         max_digits=_AMOUNT_FIELD.max_digits,
@@ -50,6 +49,18 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
     def validate_brand_domain(self, value: str) -> str:
         return value.lower()
 
+    def validate_balance(self, value: Decimal) -> Decimal:
+        if self.instance is None:
+            raise serializers.ValidationError(
+                "Use initial_balance to set the balance when creating an account."
+            )
+        change = value - self._current_balance(self.instance)
+        if abs(change) > MAX_TRANSACTION_AMOUNT:
+            raise serializers.ValidationError(
+                f"Ensure the balance changes by no more than {MAX_TRANSACTION_AMOUNT}."
+            )
+        return value
+
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if self.instance is None and self._at_account_limit():
             raise serializers.ValidationError(
@@ -60,14 +71,18 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
     def create(self, validated_data: dict[str, Any]) -> Account:
         initial_balance = validated_data.pop("initial_balance")
         account = super().create(validated_data)
-        if initial_balance > 0:
-            Transaction.objects.create(
-                account=account,
-                amount=initial_balance,
-                description="Initial balance",
-                occurred_on=timezone.localdate(),
-            )
+        account.record_initial_balance(initial_balance)
         return account
+
+    def update(self, instance: Account, validated_data: dict[str, Any]) -> Account:
+        balance = validated_data.pop("balance", None)
+        account = super().update(instance, validated_data)
+        if balance is not None:
+            account.adjust_balance(balance - self._current_balance(account))
+        return account
+
+    def _current_balance(self, account: Account) -> Decimal:
+        return account.balance  # type: ignore[attr-defined, no-any-return]
 
     def _at_account_limit(self) -> bool:
         user = self.context["request"].user
