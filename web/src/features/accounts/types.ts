@@ -18,7 +18,7 @@ export type AccountInput = Pick<
 export type AccountCreateInput = AccountInput & { initial_balance: string };
 
 export type AccountUpdate = Partial<
-  Omit<AccountInput, "type"> & { balance: string; balance_note: string }
+  Omit<AccountInput, "type"> & { balance: string }
 >;
 
 export type AccountLabel = {

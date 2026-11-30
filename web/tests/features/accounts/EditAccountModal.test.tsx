@@ -47,10 +47,6 @@ function balanceInput() {
   return screen.getByRole<HTMLInputElement>("textbox", { name: /^balance/i });
 }
 
-function noteInput() {
-  return screen.queryByRole<HTMLInputElement>("textbox", { name: /^note/i });
-}
-
 function changeBalance(value: string) {
   fireEvent.change(balanceInput(), { target: { value } });
 }
@@ -113,30 +109,22 @@ describe("EditAccountModal", () => {
     expect(input.style.color).toBe("var(--mantine-color-red-text)");
   });
 
-  it("hides the note until the balance changes", () => {
+  it("pads the balance to two decimals only when not focused", async () => {
     renderForm();
 
-    expect(noteInput()).toBeNull();
+    fireEvent.focus(balanceInput());
+    await screen.findByText(/adjustment transaction will be created/i);
+    changeBalance("200.5");
+    expect(balanceInput().value).toBe("$200.5");
 
-    changeBalance("200");
-
-    expect(noteInput()?.placeholder).toBe("Balance adjustment");
-    expect(noteInput()?.maxLength).toBe(1000);
-  });
-
-  it("hides the note when the balance is reverted", () => {
-    renderForm();
-
-    changeBalance("200");
-    changeBalance("250");
-
-    expect(noteInput()).toBeNull();
+    fireEvent.blur(balanceInput());
+    expect(balanceInput().value).toBe("$200.50");
   });
 
   it("explains the adjustment only while the balance is focused", async () => {
     renderForm();
     const hint =
-      /saved as a transaction described by the note, or "Balance adjustment" if left blank/i;
+      "An adjustment transaction will be created automatically when updating the balance.";
 
     expect(screen.queryByText(hint)).toBeNull();
 
@@ -147,18 +135,16 @@ describe("EditAccountModal", () => {
     expect(screen.queryByText(hint)).toBeNull();
   });
 
-  it("saves a changed balance with its note", async () => {
+  it("saves a changed balance", async () => {
     mockedUpdateAccount.mockResolvedValueOnce(account);
     renderForm();
 
     changeBalance("200.5");
-    fireEvent.change(noteInput()!, { target: { value: "Spent at the store" } });
     submit();
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mockedUpdateAccount).toHaveBeenCalledWith("42", {
       balance: "200.50",
-      balance_note: "Spent at the store",
     });
   });
 
@@ -172,16 +158,14 @@ describe("EditAccountModal", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mockedUpdateAccount).toHaveBeenCalledWith("42", {
       balance: "-15.00",
-      balance_note: "",
     });
   });
 
-  it("saves no note when the balance is reverted", async () => {
+  it("saves no balance when it's reverted", async () => {
     mockedUpdateAccount.mockResolvedValueOnce(account);
     renderForm();
 
     changeBalance("200");
-    fireEvent.change(noteInput()!, { target: { value: "Spent" } });
     changeBalance("250");
     fireEvent.change(screen.getByRole("textbox", { name: /^name/i }), {
       target: { value: "Delta voucher" },
@@ -224,26 +208,6 @@ describe("EditAccountModal", () => {
     );
     expect(balanceInput().getAttribute("aria-invalid")).toBe("true");
     expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("shows the API's note error on the note field", async () => {
-    mockedUpdateAccount.mockRejectedValueOnce(
-      new ApiError("Request failed (400)", {
-        status: 400,
-        body: {
-          balance_note: ["Ensure this field has no more than 1000 characters."],
-        },
-      }),
-    );
-    renderForm();
-
-    changeBalance("200");
-    submit();
-
-    await screen.findByText(
-      "Ensure this field has no more than 1000 characters.",
-    );
-    expect(noteInput()?.getAttribute("aria-invalid")).toBe("true");
   });
 
   it("locks the account type", () => {

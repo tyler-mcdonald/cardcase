@@ -13,7 +13,6 @@ const FORM_FIELDS = [
   "description",
   "initial_balance",
   "balance",
-  "balance_note",
 ] as const satisfies readonly (
   keyof AccountCreateInput | keyof AccountUpdate
 )[];

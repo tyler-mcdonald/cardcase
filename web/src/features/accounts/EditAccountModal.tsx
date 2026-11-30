@@ -26,10 +26,10 @@ function editedFields(account: Account, values: AccountInput): AccountUpdate {
 
 function balanceChange(
   account: Account,
-  { balance = 0, balance_note = "" }: AccountFormValues,
+  { balance = 0 }: AccountFormValues,
 ): AccountUpdate {
   if (Number(balance) === Number(account.balance)) return {};
-  return { balance: toTwoDecimalString(balance), balance_note };
+  return { balance: toTwoDecimalString(balance) };
 }
 
 function isConfirmingDelete(
@@ -159,7 +159,6 @@ function EditAccountContent({
               ...account,
               initial_balance: 0,
               balance: Number(account.balance),
-              balance_note: "",
             }}
             editableBalance
             typeLocked

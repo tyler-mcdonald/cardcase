@@ -21,10 +21,7 @@ import type { AccountInput } from "./types";
 export type AccountFormValues = AccountInput & {
   initial_balance: number | "";
   balance?: number | "";
-  balance_note?: string;
 };
-
-const BALANCE_ADJUSTMENT = "Balance adjustment";
 
 function amountValidator(label: string) {
   const requireAmount = isNotEmpty(`${label} is required`);
@@ -112,12 +109,7 @@ export function AccountForm({
   return (
     <form onSubmit={form.onSubmit(onSubmit)}>
       <Stack>
-        {editableBalance && (
-          <EditableBalanceFields
-            form={form}
-            savedBalance={initialValues.balance}
-          />
-        )}
+        {editableBalance && <EditableBalanceField form={form} />}
         <BrandNameInput
           label="Name"
           required
@@ -183,55 +175,43 @@ export function AccountForm({
   );
 }
 
-function EditableBalanceFields({
+function EditableBalanceField({
   form,
-  savedBalance,
 }: {
   form: UseFormReturnType<AccountFormValues>;
-  savedBalance: AccountFormValues["balance"];
 }) {
   const [focused, setFocused] = useState(false);
   const { onFocus, onBlur, ...balanceProps } = form.getInputProps("balance");
   const balance = Number(form.values.balance);
 
   return (
-    <>
-      <MoneyInput
-        label="Balance"
-        required
-        min={undefined}
-        allowNegative
-        fixedDecimalScale
-        description={
-          focused
-            ? `The change is saved as a transaction described by the note, or "${BALANCE_ADJUSTMENT}" if left blank.`
-            : undefined
-        }
-        inputWrapperOrder={["label", "input", "description", "error"]}
-        styles={
-          balance < 0
-            ? { input: { color: "var(--mantine-color-red-text)" } }
-            : undefined
-        }
-        {...balanceProps}
-        onFocus={(event) => {
-          setFocused(true);
-          onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          setFocused(false);
-          onBlur?.(event);
-        }}
-      />
-      {balance !== Number(savedBalance) && (
-        <TextInput
-          label="Note"
-          placeholder={BALANCE_ADJUSTMENT}
-          maxLength={1000}
-          {...form.getInputProps("balance_note")}
-        />
-      )}
-    </>
+    <MoneyInput
+      label="Balance"
+      required
+      min={undefined}
+      allowNegative
+      fixedDecimalScale={!focused}
+      description={
+        focused
+          ? "An adjustment transaction will be created automatically when updating the balance."
+          : undefined
+      }
+      inputWrapperOrder={["label", "input", "description", "error"]}
+      styles={
+        balance < 0
+          ? { input: { color: "var(--mantine-color-red-text)" } }
+          : undefined
+      }
+      {...balanceProps}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
+    />
   );
 }
 
