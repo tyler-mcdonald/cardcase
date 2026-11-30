@@ -91,11 +91,10 @@ describe("EditAccountModal", () => {
     const input = balanceInput();
     expect(input.value).toBe("$250.00");
     expect(input.readOnly).toBe(false);
-    expect(input.style.color).toBe("");
     expect(screen.queryByText(/changes only through transactions/i)).toBeNull();
   });
 
-  it("shows a negative balance in red", () => {
+  it("shows a negative balance", () => {
     renderWithProviders(
       <EditAccountModal
         account={{ ...account, balance: "-12.34" }}
@@ -104,9 +103,7 @@ describe("EditAccountModal", () => {
       />,
     );
 
-    const input = balanceInput();
-    expect(input.value).toBe("-$12.34");
-    expect(input.style.color).toBe("var(--mantine-color-red-text)");
+    expect(balanceInput().value).toBe("-$12.34");
   });
 
   it("drops a whole balance's .00 only while focused", async () => {
