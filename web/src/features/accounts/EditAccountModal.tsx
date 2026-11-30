@@ -102,7 +102,6 @@ function EditAccountContent({
 }) {
   const { fieldErrors, formError } = useAccountFormErrors(updateAccount.error);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
-  const isMobile = useIsMobile();
   const balance = describeBalance(account.balance);
 
   function save(values: AccountInput) {
@@ -146,7 +145,7 @@ function EditAccountContent({
           />
         )}
         <div hidden={confirmingDelete} className={classes.editor}>
-          <Stack className={classes.fields}>
+          <Stack flex={1}>
             <TextInput
               label="Balance"
               description="Changes only through transactions."
@@ -172,7 +171,6 @@ function EditAccountContent({
                 <Button
                   ref={deleteButtonRef}
                   color="red"
-                  fullWidth={isMobile}
                   onClick={startDelete}
                   disabled={updateAccount.isPending}
                 >
