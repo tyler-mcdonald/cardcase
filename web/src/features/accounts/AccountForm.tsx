@@ -181,8 +181,15 @@ function EditableBalanceField({
   form: UseFormReturnType<AccountFormValues>;
 }) {
   const [focused, setFocused] = useState(false);
-  const { onFocus, onBlur, ...balanceProps } = form.getInputProps("balance");
+  const [editedSinceFocus, setEditedSinceFocus] = useState(false);
+  const { onFocus, onBlur, onChange, ...balanceProps } =
+    form.getInputProps("balance");
   const balance = Number(balanceProps.value);
+  const showsCents =
+    focused &&
+    !editedSinceFocus &&
+    Number.isFinite(balance) &&
+    !Number.isInteger(balance);
 
   return (
     <MoneyInput
@@ -190,7 +197,7 @@ function EditableBalanceField({
       required
       min={undefined}
       allowNegative
-      fixedDecimalScale={!focused || !Number.isInteger(balance)}
+      fixedDecimalScale={!focused}
       description={
         focused
           ? "An adjustment transaction will be created automatically when updating the balance."
@@ -203,8 +210,14 @@ function EditableBalanceField({
           : undefined
       }
       {...balanceProps}
+      value={showsCents ? balance.toFixed(2) : balanceProps.value}
+      onChange={(value) => {
+        setEditedSinceFocus(true);
+        onChange(value);
+      }}
       onFocus={(event) => {
         setFocused(true);
+        setEditedSinceFocus(false);
         onFocus?.(event);
       }}
       onBlur={(event) => {

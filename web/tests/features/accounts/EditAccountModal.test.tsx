@@ -132,9 +132,24 @@ describe("EditAccountModal", () => {
     fireEvent.focus(balanceInput());
     await screen.findByText(/adjustment transaction will be created/i);
     expect(balanceInput().value).toBe("$250.50");
+  });
 
-    changeBalance("200.5");
-    expect(balanceInput().value).toBe("$200.50");
+  it("doesn't pad a balance being edited while focused", async () => {
+    renderWithProviders(
+      <EditAccountModal
+        account={{ ...account, balance: "250.55" }}
+        opened
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.focus(balanceInput());
+    await screen.findByText(/adjustment transaction will be created/i);
+    changeBalance("$250.5");
+    expect(balanceInput().value).toBe("$250.5");
+
+    fireEvent.blur(balanceInput());
+    expect(balanceInput().value).toBe("$250.50");
   });
 
   it("explains the adjustment only while the balance is focused", async () => {
