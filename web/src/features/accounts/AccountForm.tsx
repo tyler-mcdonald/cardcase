@@ -2,13 +2,14 @@ import {
   Button,
   Group,
   Input,
+  type InputWrapperProps,
   SegmentedControl,
   Stack,
   TextInput,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
 import { isNotEmpty, useForm, type UseFormReturnType } from "@mantine/form";
-import { type ReactNode, useEffect, useState } from "react";
+import { type FocusEvent, type ReactNode, useEffect, useState } from "react";
 import { FormError } from "@/components/FormError";
 import { MoneyInput } from "@/components/MoneyInput";
 import { BrandNameInput } from "@/features/brands/BrandNameInput";
@@ -31,6 +32,16 @@ function amountValidator(label: string) {
 }
 
 const BALANCE_LABELS = { initial: "Initial balance", editable: "Balance" };
+
+const BALANCE_ADJUSTMENT_NOTE =
+  "An adjustment transaction will be created automatically when updating the balance.";
+
+const BALANCE_WRAPPER_ORDER: InputWrapperProps["inputWrapperOrder"] = [
+  "label",
+  "input",
+  "description",
+  "error",
+];
 
 const TYPE_OPTIONS = Object.entries(ACCOUNT_TYPE_DISPLAY).map(
   ([value, { label }]) => ({ value, label }),
@@ -183,6 +194,25 @@ function EditableBalanceField({
     !editedSinceFocus &&
     Number.isFinite(balance) &&
     !Number.isInteger(balance);
+  const value = showsCents ? balance.toFixed(2) : balanceProps.value;
+  const description = focused ? BALANCE_ADJUSTMENT_NOTE : undefined;
+  const inputClassName = balance < 0 ? classes.negativeBalance : undefined;
+
+  function handleChange(next: number | string) {
+    setEditedSinceFocus(true);
+    onChange(next);
+  }
+
+  function handleFocus(event: FocusEvent<HTMLInputElement>) {
+    setFocused(true);
+    setEditedSinceFocus(false);
+    onFocus?.(event);
+  }
+
+  function handleBlur(event: FocusEvent<HTMLInputElement>) {
+    setFocused(false);
+    onBlur?.(event);
+  }
 
   return (
     <MoneyInput
@@ -191,32 +221,14 @@ function EditableBalanceField({
       min={undefined}
       allowNegative
       fixedDecimalScale={!focused}
-      description={
-        focused
-          ? "An adjustment transaction will be created automatically when updating the balance."
-          : undefined
-      }
-      inputWrapperOrder={["label", "input", "description", "error"]}
-      styles={
-        balance < 0
-          ? { input: { color: "var(--mantine-color-red-text)" } }
-          : undefined
-      }
+      description={description}
+      inputWrapperOrder={BALANCE_WRAPPER_ORDER}
+      classNames={{ input: inputClassName }}
       {...balanceProps}
-      value={showsCents ? balance.toFixed(2) : balanceProps.value}
-      onChange={(value) => {
-        setEditedSinceFocus(true);
-        onChange(value);
-      }}
-      onFocus={(event) => {
-        setFocused(true);
-        setEditedSinceFocus(false);
-        onFocus?.(event);
-      }}
-      onBlur={(event) => {
-        setFocused(false);
-        onBlur?.(event);
-      }}
+      value={value}
+      onChange={handleChange}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
     />
   );
 }
