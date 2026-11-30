@@ -11,16 +11,16 @@ const INITIAL_VALUES: AccountFormValues = {
   name: "",
   type: "gift_card",
   brand_domain: "",
-  initial_balance: 0,
+  balance: 0,
   expires_on: null,
   description: "",
 };
 
 function toCreateInput({
-  initial_balance,
+  balance,
   ...values
 }: AccountFormValues): AccountCreateInput {
-  return { ...values, initial_balance: toTwoDecimalString(initial_balance) };
+  return { ...values, initial_balance: toTwoDecimalString(balance) };
 }
 
 export function CreateAccountModal({
@@ -46,7 +46,7 @@ export function CreateAccountModal({
     >
       <AccountForm
         initialValues={INITIAL_VALUES}
-        showInitialBalance
+        balanceMode="initial"
         submitLabel="Add account"
         isPending={createAccount.isPending}
         fieldErrors={fieldErrors}

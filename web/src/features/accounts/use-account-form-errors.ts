@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { apiErrorMessage, apiFieldErrors } from "@/lib/api/errors";
 import type { AccountCreateInput, AccountUpdate } from "./types";
 
-const FORM_FIELDS = [
+const API_FIELDS = [
   "name",
   "type",
   "expires_on",
@@ -17,9 +17,17 @@ const FORM_FIELDS = [
   keyof AccountCreateInput | keyof AccountUpdate
 )[];
 
+/** Shows the API's initial balance error on the form's single balance field. */
+function toFormFieldErrors({
+  initial_balance,
+  ...errors
+}: Record<string, string>): Record<string, string> {
+  return initial_balance ? { ...errors, balance: initial_balance } : errors;
+}
+
 export function useAccountFormErrors(error: Error | null) {
   return useMemo(() => {
-    const fieldErrors = apiFieldErrors(error, FORM_FIELDS);
+    const fieldErrors = toFormFieldErrors(apiFieldErrors(error, API_FIELDS));
     const hasFieldErrors = Object.keys(fieldErrors).length > 0;
     const formError = error && !hasFieldErrors ? apiErrorMessage(error) : null;
     return { fieldErrors, formError };

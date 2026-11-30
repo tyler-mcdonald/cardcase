@@ -18,10 +18,7 @@ import classes from "./AccountForm.module.css";
 import { ACCOUNT_TYPE_DISPLAY } from "./constants";
 import type { AccountInput } from "./types";
 
-export type AccountFormValues = AccountInput & {
-  initial_balance: number | "";
-  balance?: number | "";
-};
+export type AccountFormValues = AccountInput & { balance: number | "" };
 
 function amountValidator(label: string) {
   const requireAmount = isNotEmpty(`${label} is required`);
@@ -33,8 +30,7 @@ function amountValidator(label: string) {
   };
 }
 
-const validateInitialBalance = amountValidator("Initial balance");
-const validateBalance = amountValidator("Balance");
+const BALANCE_LABELS = { initial: "Initial balance", editable: "Balance" };
 
 const TYPE_OPTIONS = Object.entries(ACCOUNT_TYPE_DISPLAY).map(
   ([value, { label }]) => ({ value, label }),
@@ -42,8 +38,7 @@ const TYPE_OPTIONS = Object.entries(ACCOUNT_TYPE_DISPLAY).map(
 
 type AccountFormProps = {
   initialValues: AccountFormValues;
-  showInitialBalance?: boolean;
-  editableBalance?: boolean;
+  balanceMode: keyof typeof BALANCE_LABELS;
   typeLocked?: boolean;
   autoFocus?: boolean;
   submitLabel: string;
@@ -57,8 +52,7 @@ type AccountFormProps = {
 
 export function AccountForm({
   initialValues,
-  showInitialBalance = false,
-  editableBalance = false,
+  balanceMode,
   typeLocked = false,
   autoFocus = true,
   submitLabel,
@@ -73,8 +67,7 @@ export function AccountForm({
     initialValues,
     validate: {
       name: isNotEmpty("Name is required"),
-      initial_balance: validateInitialBalance,
-      ...(editableBalance && { balance: validateBalance }),
+      balance: amountValidator(BALANCE_LABELS[balanceMode]),
     },
     transformValues: (values) => ({ ...values, name: values.name.trim() }),
   });
@@ -109,7 +102,7 @@ export function AccountForm({
   return (
     <form onSubmit={form.onSubmit(onSubmit)}>
       <Stack>
-        {editableBalance && <EditableBalanceField form={form} />}
+        {balanceMode === "editable" && <EditableBalanceField form={form} />}
         <BrandNameInput
           label="Name"
           required
@@ -137,11 +130,11 @@ export function AccountForm({
             {...typeInputProps}
           />
         </Input.Wrapper>
-        {showInitialBalance && (
+        {balanceMode === "initial" && (
           <MoneyInput
-            label="Initial balance"
+            label={BALANCE_LABELS.initial}
             required
-            {...form.getInputProps("initial_balance")}
+            {...form.getInputProps("balance")}
           />
         )}
         <DateInput
@@ -193,7 +186,7 @@ function EditableBalanceField({
 
   return (
     <MoneyInput
-      label="Balance"
+      label={BALANCE_LABELS.editable}
       required
       min={undefined}
       allowNegative

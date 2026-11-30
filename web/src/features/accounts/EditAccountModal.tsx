@@ -26,7 +26,7 @@ function editedFields(account: Account, values: AccountInput): AccountUpdate {
 
 function balanceChange(
   account: Account,
-  { balance = 0 }: AccountFormValues,
+  { balance }: AccountFormValues,
 ): AccountUpdate {
   if (Number(balance) === Number(account.balance)) return {};
   return { balance: toTwoDecimalString(balance) };
@@ -155,12 +155,8 @@ function EditAccountContent({
         )}
         <div hidden={confirmingDelete}>
           <AccountForm
-            initialValues={{
-              ...account,
-              initial_balance: 0,
-              balance: Number(account.balance),
-            }}
-            editableBalance
+            initialValues={{ ...account, balance: Number(account.balance) }}
+            balanceMode="editable"
             typeLocked
             autoFocus={false}
             submitLabel="Save changes"
