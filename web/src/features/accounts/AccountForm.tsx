@@ -148,11 +148,13 @@ export function AccountForm({
       />
       {formError && <FormError message={formError} />}
       {isMobile ? (
-        <MobileFormActions
-          submitButton={submitButton}
-          cancelButton={cancelButton}
-          deleteButton={secondaryAction}
-        />
+        <>
+          {secondaryAction}
+          <MobileFormActions
+            submitButton={submitButton}
+            cancelButton={cancelButton}
+          />
+        </>
       ) : (
         <DesktopFormActions
           submitButton={submitButton}

@@ -125,6 +125,16 @@ export function TransactionFormModal({
           />
           {saveError && <FormError message={saveError} />}
         </Stack>
+        {onDelete && (
+          <Button
+            color="red"
+            fullWidth
+            onClick={onDelete}
+            disabled={mutation.isPending}
+          >
+            Delete transaction
+          </Button>
+        )}
         <MobileFormActions
           submitButton={
             <Button type="submit" loading={mutation.isPending}>
@@ -139,17 +149,6 @@ export function TransactionFormModal({
             >
               Cancel
             </Button>
-          }
-          deleteButton={
-            onDelete && (
-              <Button
-                color="red"
-                onClick={onDelete}
-                disabled={mutation.isPending}
-              >
-                Delete
-              </Button>
-            )
           }
         />
       </form>

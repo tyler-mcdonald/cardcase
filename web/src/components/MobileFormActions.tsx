@@ -5,19 +5,14 @@ import classes from "./MobileFormActions.module.css";
 export function MobileFormActions({
   submitButton,
   cancelButton,
-  deleteButton,
 }: {
   submitButton: ReactNode;
   cancelButton: ReactNode;
-  deleteButton?: ReactNode;
 }) {
   return (
     <div className={classes.bar}>
-      <div className={classes.row}>
-        {cancelButton}
-        {submitButton}
-      </div>
-      {deleteButton}
+      {cancelButton}
+      {submitButton}
     </div>
   );
 }

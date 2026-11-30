@@ -1830,10 +1830,10 @@ describe("the transactions list on mobile", () => {
     expect(mockedUpdateTransaction).not.toHaveBeenCalled();
   });
 
-  it("orders the actions Cancel, Save, then Delete", async () => {
+  it("orders the actions Delete transaction, Cancel, then Save", async () => {
     await openEditForm();
 
-    const actions = ["Cancel", "Save", "Delete"];
+    const actions = ["Delete transaction", "Cancel", "Save"];
     const names = form()
       .getAllByRole("button")
       .map((button) => button.textContent)
@@ -1855,7 +1855,7 @@ describe("the transactions list on mobile", () => {
     mockedDeleteTransaction.mockResolvedValueOnce(undefined);
     await openEditForm();
 
-    fireEvent.click(form().getByRole("button", { name: "Delete" }));
+    fireEvent.click(form().getByRole("button", { name: "Delete transaction" }));
     const confirmation = await screen.findByRole("dialog", {
       name: "Delete this transaction?",
     });

@@ -102,6 +102,7 @@ function EditAccountContent({
 }) {
   const { fieldErrors, formError } = useAccountFormErrors(updateAccount.error);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const isMobile = useIsMobile();
   const balance = describeBalance(account.balance);
 
   function save(values: AccountInput) {
@@ -171,6 +172,7 @@ function EditAccountContent({
                 <Button
                   ref={deleteButtonRef}
                   color="red"
+                  fullWidth={isMobile}
                   onClick={startDelete}
                   disabled={updateAccount.isPending}
                 >
