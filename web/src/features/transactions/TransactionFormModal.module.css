@@ -1,10 +1,3 @@
-.form {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--mantine-spacing-md);
-}
-
 .amountFieldLabel {
   display: flex;
   align-items: center;

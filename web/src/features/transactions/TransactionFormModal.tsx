@@ -74,7 +74,10 @@ export function TransactionFormModal({
       closeOnEscape={false}
       closeButtonProps={{ size: "xl", "aria-label": "Close" }}
     >
-      <form className={classes.form} onSubmit={save}>
+      <Stack
+        flex={1}
+        renderRoot={(props) => <form {...props} onSubmit={save} />}
+      >
         <Stack>
           <Input.Wrapper
             id={amountId}
@@ -151,7 +154,7 @@ export function TransactionFormModal({
             </Button>
           }
         />
-      </form>
+      </Stack>
     </Modal>
   );
 }

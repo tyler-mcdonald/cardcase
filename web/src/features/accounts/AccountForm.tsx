@@ -4,6 +4,7 @@ import {
   Input,
   type InputWrapperProps,
   SegmentedControl,
+  Stack,
   TextInput,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
@@ -111,7 +112,12 @@ export function AccountForm({
   );
 
   return (
-    <form className={classes.form} onSubmit={form.onSubmit(onSubmit)}>
+    <Stack
+      flex={1}
+      renderRoot={(props) => (
+        <form {...props} onSubmit={form.onSubmit(onSubmit)} />
+      )}
+    >
       {balanceMode === "editable" && <EditableBalanceField form={form} />}
       <BrandNameInput
         label="Name"
@@ -179,7 +185,7 @@ export function AccountForm({
           secondaryAction={secondaryAction}
         />
       )}
-    </form>
+    </Stack>
   );
 }
 
