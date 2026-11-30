@@ -2,13 +2,14 @@ import {
   Button,
   Group,
   Input,
+  type InputWrapperProps,
   SegmentedControl,
   Stack,
   TextInput,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
-import { isNotEmpty, useForm } from "@mantine/form";
-import { type ReactNode, useEffect } from "react";
+import { isNotEmpty, useForm, type UseFormReturnType } from "@mantine/form";
+import { type FocusEvent, type ReactNode, useEffect, useState } from "react";
 import { FormError } from "@/components/FormError";
 import { MoneyInput } from "@/components/MoneyInput";
 import { BrandNameInput } from "@/features/brands/BrandNameInput";
@@ -18,18 +19,29 @@ import classes from "./AccountForm.module.css";
 import { ACCOUNT_TYPE_DISPLAY } from "./constants";
 import type { AccountInput } from "./types";
 
-export type AccountFormValues = AccountInput & {
-  initial_balance: number | "";
-};
+export type AccountFormValues = AccountInput & { balance: number | "" };
 
-const requireInitialBalance = isNotEmpty("Initial balance is required");
-
-function validateInitialBalance(value: AccountFormValues["initial_balance"]) {
-  if (Number.isNaN(Number(value))) {
-    return "Initial balance must be a number";
-  }
-  return requireInitialBalance(value);
+function amountValidator(label: string) {
+  const requireAmount = isNotEmpty(`${label} is required`);
+  return (value: number | "" | undefined) => {
+    if (Number.isNaN(Number(value))) {
+      return `${label} must be a number`;
+    }
+    return requireAmount(value);
+  };
 }
+
+const BALANCE_LABELS = { initial: "Initial balance", editable: "Balance" };
+
+const BALANCE_ADJUSTMENT_NOTE =
+  "An adjustment transaction will be created automatically when updating the balance.";
+
+const BALANCE_WRAPPER_ORDER: InputWrapperProps["inputWrapperOrder"] = [
+  "label",
+  "input",
+  "description",
+  "error",
+];
 
 const TYPE_OPTIONS = Object.entries(ACCOUNT_TYPE_DISPLAY).map(
   ([value, { label }]) => ({ value, label }),
@@ -37,7 +49,7 @@ const TYPE_OPTIONS = Object.entries(ACCOUNT_TYPE_DISPLAY).map(
 
 type AccountFormProps = {
   initialValues: AccountFormValues;
-  showInitialBalance?: boolean;
+  balanceMode: keyof typeof BALANCE_LABELS;
   typeLocked?: boolean;
   autoFocus?: boolean;
   submitLabel: string;
@@ -51,7 +63,7 @@ type AccountFormProps = {
 
 export function AccountForm({
   initialValues,
-  showInitialBalance = false,
+  balanceMode,
   typeLocked = false,
   autoFocus = true,
   submitLabel,
@@ -66,7 +78,7 @@ export function AccountForm({
     initialValues,
     validate: {
       name: isNotEmpty("Name is required"),
-      initial_balance: validateInitialBalance,
+      balance: amountValidator(BALANCE_LABELS[balanceMode]),
     },
     transformValues: (values) => ({ ...values, name: values.name.trim() }),
   });
@@ -101,6 +113,7 @@ export function AccountForm({
   return (
     <form onSubmit={form.onSubmit(onSubmit)}>
       <Stack>
+        {balanceMode === "editable" && <EditableBalanceField form={form} />}
         <BrandNameInput
           label="Name"
           required
@@ -128,11 +141,11 @@ export function AccountForm({
             {...typeInputProps}
           />
         </Input.Wrapper>
-        {showInitialBalance && (
+        {balanceMode === "initial" && (
           <MoneyInput
-            label="Initial balance"
+            label={BALANCE_LABELS.initial}
             required
-            {...form.getInputProps("initial_balance")}
+            {...form.getInputProps("balance")}
           />
         )}
         <DateInput
@@ -163,6 +176,60 @@ export function AccountForm({
         )}
       </Stack>
     </form>
+  );
+}
+
+function EditableBalanceField({
+  form,
+}: {
+  form: UseFormReturnType<AccountFormValues>;
+}) {
+  const [focused, setFocused] = useState(false);
+  const [editedSinceFocus, setEditedSinceFocus] = useState(false);
+  const { onFocus, onBlur, onChange, ...balanceProps } =
+    form.getInputProps("balance");
+  const balance = Number(balanceProps.value);
+  const showsCents =
+    focused &&
+    !editedSinceFocus &&
+    Number.isFinite(balance) &&
+    !Number.isInteger(balance);
+  const value = showsCents ? balance.toFixed(2) : balanceProps.value;
+  const description = focused ? BALANCE_ADJUSTMENT_NOTE : undefined;
+  const inputClassName = balance < 0 ? classes.negativeBalance : undefined;
+
+  function handleChange(next: number | string) {
+    setEditedSinceFocus(true);
+    onChange(next);
+  }
+
+  function handleFocus(event: FocusEvent<HTMLInputElement>) {
+    setFocused(true);
+    setEditedSinceFocus(false);
+    onFocus?.(event);
+  }
+
+  function handleBlur(event: FocusEvent<HTMLInputElement>) {
+    setFocused(false);
+    onBlur?.(event);
+  }
+
+  return (
+    <MoneyInput
+      label={BALANCE_LABELS.editable}
+      required
+      min={undefined}
+      allowNegative
+      fixedDecimalScale={!focused}
+      description={description}
+      inputWrapperOrder={BALANCE_WRAPPER_ORDER}
+      classNames={{ input: inputClassName }}
+      {...balanceProps}
+      value={value}
+      onChange={handleChange}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+    />
   );
 }
 

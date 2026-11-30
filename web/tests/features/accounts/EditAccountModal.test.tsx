@@ -43,6 +43,14 @@ function renderForm() {
   return { rerenderWith };
 }
 
+function balanceInput() {
+  return screen.getByRole<HTMLInputElement>("textbox", { name: /^balance/i });
+}
+
+function changeBalance(value: string) {
+  fireEvent.change(balanceInput(), { target: { value } });
+}
+
 function submit() {
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 }
@@ -77,18 +85,16 @@ describe("EditAccountModal", () => {
     ).toBe("Cancelled flight");
   });
 
-  it("shows the balance read-only", () => {
+  it("prefills the balance as an editable amount", () => {
     renderForm();
 
-    const balance = screen.getByRole<HTMLInputElement>("textbox", {
-      name: /balance/i,
-    });
-    expect(balance.value).toBe("$250.00");
-    expect(balance.readOnly).toBe(true);
-    expect(balance.style.color).toBe("");
+    const input = balanceInput();
+    expect(input.value).toBe("$250.00");
+    expect(input.readOnly).toBe(false);
+    expect(screen.queryByText(/changes only through transactions/i)).toBeNull();
   });
 
-  it("shows a negative balance in red", () => {
+  it("shows a negative balance", () => {
     renderWithProviders(
       <EditAccountModal
         account={{ ...account, balance: "-12.34" }}
@@ -97,11 +103,139 @@ describe("EditAccountModal", () => {
       />,
     );
 
-    const balance = screen.getByRole<HTMLInputElement>("textbox", {
-      name: /balance/i,
+    expect(balanceInput().value).toBe("-$12.34");
+  });
+
+  it("drops a whole balance's .00 only while focused", async () => {
+    renderForm();
+
+    fireEvent.focus(balanceInput());
+    await screen.findByText(/adjustment transaction will be created/i);
+    expect(balanceInput().value).toBe("$250");
+
+    fireEvent.blur(balanceInput());
+    expect(balanceInput().value).toBe("$250.00");
+  });
+
+  it("keeps a non-whole balance at two decimals while focused", async () => {
+    renderWithProviders(
+      <EditAccountModal
+        account={{ ...account, balance: "250.50" }}
+        opened
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.focus(balanceInput());
+    await screen.findByText(/adjustment transaction will be created/i);
+    expect(balanceInput().value).toBe("$250.50");
+  });
+
+  it("doesn't pad a balance being edited while focused", async () => {
+    renderWithProviders(
+      <EditAccountModal
+        account={{ ...account, balance: "250.55" }}
+        opened
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.focus(balanceInput());
+    await screen.findByText(/adjustment transaction will be created/i);
+    changeBalance("$250.5");
+    expect(balanceInput().value).toBe("$250.5");
+
+    fireEvent.blur(balanceInput());
+    expect(balanceInput().value).toBe("$250.50");
+  });
+
+  it("explains the adjustment only while the balance is focused", async () => {
+    renderForm();
+    const hint =
+      "An adjustment transaction will be created automatically when updating the balance.";
+
+    expect(screen.queryByText(hint)).toBeNull();
+
+    fireEvent.focus(balanceInput());
+    expect(await screen.findByText(hint)).toBeTruthy();
+
+    fireEvent.blur(balanceInput());
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+
+  it("saves a changed balance", async () => {
+    mockedUpdateAccount.mockResolvedValueOnce(account);
+    renderForm();
+
+    changeBalance("200.5");
+    submit();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mockedUpdateAccount).toHaveBeenCalledWith("42", {
+      balance: "200.50",
     });
-    expect(balance.value).toBe("-$12.34");
-    expect(balance.style.color).toBe("var(--mantine-color-red-text)");
+  });
+
+  it("saves a negative balance", async () => {
+    mockedUpdateAccount.mockResolvedValueOnce(account);
+    renderForm();
+
+    changeBalance("-15");
+    submit();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mockedUpdateAccount).toHaveBeenCalledWith("42", {
+      balance: "-15.00",
+    });
+  });
+
+  it("saves no balance when it's reverted", async () => {
+    mockedUpdateAccount.mockResolvedValueOnce(account);
+    renderForm();
+
+    changeBalance("200");
+    changeBalance("250");
+    fireEvent.change(screen.getByRole("textbox", { name: /^name/i }), {
+      target: { value: "Delta voucher" },
+    });
+    submit();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mockedUpdateAccount).toHaveBeenCalledWith("42", {
+      name: "Delta voucher",
+    });
+  });
+
+  it("requires a balance", () => {
+    renderForm();
+
+    changeBalance("");
+    submit();
+
+    expect(balanceInput().required).toBe(true);
+    expect(mockedUpdateAccount).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's balance error on the balance field", async () => {
+    mockedUpdateAccount.mockRejectedValueOnce(
+      new ApiError("Request failed (400)", {
+        status: 400,
+        body: {
+          balance: ["Ensure the balance changes by no more than 99999999.99."],
+        },
+      }),
+    );
+    renderForm();
+
+    changeBalance("999999999");
+    submit();
+
+    await screen.findByText(
+      "Ensure the balance changes by no more than 99999999.99.",
+    );
+    expect(balanceInput().getAttribute("aria-invalid")).toBe("true");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("locks the account type", () => {

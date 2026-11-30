@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { invalidateTransactionsAndAccounts } from "@/features/transactions/queries";
 import { ignoreNotFound } from "@/lib/api/errors";
 import { toPage } from "@/lib/api/pagination";
 import {
@@ -50,7 +51,7 @@ export function useUpdateAccount() {
   return useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: AccountUpdate }) =>
       updateAccount(id, changes),
-    onSettled: () => invalidateAccounts(queryClient),
+    onSettled: () => invalidateTransactionsAndAccounts(queryClient),
   });
 }
 
