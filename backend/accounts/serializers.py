@@ -50,11 +50,11 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
         return value.lower()
 
     def validate_balance(self, value: Decimal) -> Decimal:
-        if (
-            self.instance is not None
-            and abs(value - self._current_balance(self.instance))
-            > MAX_TRANSACTION_AMOUNT
-        ):
+        if self.instance is None:
+            raise serializers.ValidationError(
+                "Use initial_balance to set the balance when creating an account."
+            )
+        if abs(value - self._current_balance(self.instance)) > MAX_TRANSACTION_AMOUNT:
             raise serializers.ValidationError(
                 f"Ensure the balance changes by no more than {MAX_TRANSACTION_AMOUNT}."
             )
@@ -68,7 +68,6 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
         return attrs
 
     def create(self, validated_data: dict[str, Any]) -> Account:
-        validated_data.pop("balance", None)
         initial_balance = validated_data.pop("initial_balance")
         account = super().create(validated_data)
         account.record_initial_balance(initial_balance)

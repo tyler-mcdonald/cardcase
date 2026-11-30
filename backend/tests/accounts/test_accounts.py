@@ -676,7 +676,7 @@ def test_update_account_returns_balance(auth_client: Client, user: User) -> None
 
 
 @pytest.mark.django_db
-def test_create_account_ignores_balance(auth_client: Client) -> None:
+def test_create_account_rejects_balance(auth_client: Client) -> None:
     response = post(
         auth_client,
         "/accounts",
@@ -688,9 +688,9 @@ def test_create_account_ignores_balance(auth_client: Client) -> None:
         },
     )
 
-    assert response.status_code == 201
-    assert response.json()["balance"] == "0.00"
-    assert not Transaction.objects.filter(account_id=response.json()["id"]).exists()
+    assert response.status_code == 400
+    assert "balance" in response.json()
+    assert not Account.objects.exists()
 
 
 @pytest.mark.django_db
