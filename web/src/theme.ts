@@ -78,6 +78,7 @@ export const theme = createTheme({
       classNames: {
         inner: classes.modalInner,
         content: classes.modalContent,
+        body: classes.modalBody,
       },
     }),
     Pagination: Pagination.extend({

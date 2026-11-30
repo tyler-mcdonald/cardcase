@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { DeleteConfirmation } from "@/components/DeleteConfirmation";
 import { AccountForm, type AccountFormValues } from "./AccountForm";
+import classes from "./EditAccountModal.module.css";
 import { useDeleteAccount, useUpdateAccount } from "./queries";
 import type { Account, AccountInput, AccountUpdate } from "./types";
 import { useAccountFormErrors } from "./use-account-form-errors";
@@ -153,7 +154,7 @@ function EditAccountContent({
             onCancel={cancelDelete}
           />
         )}
-        <div hidden={confirmingDelete}>
+        <div hidden={confirmingDelete} className={classes.editor}>
           <AccountForm
             initialValues={{ ...account, balance: Number(account.balance) }}
             balanceMode="editable"

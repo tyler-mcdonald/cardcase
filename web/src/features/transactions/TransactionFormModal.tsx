@@ -73,9 +73,11 @@ export function TransactionFormModal({
       closeOnClickOutside={false}
       closeOnEscape={false}
       closeButtonProps={{ size: "xl", "aria-label": "Close" }}
-      classNames={{ content: classes.content, body: classes.body }}
     >
-      <form className={classes.form} onSubmit={save}>
+      <Stack
+        flex={1}
+        renderRoot={(props) => <form {...props} onSubmit={save} />}
+      >
         <Stack>
           <Input.Wrapper
             id={amountId}
@@ -149,7 +151,7 @@ export function TransactionFormModal({
             )}
           </SimpleGrid>
         </Stack>
-      </form>
+      </Stack>
     </Modal>
   );
 }
