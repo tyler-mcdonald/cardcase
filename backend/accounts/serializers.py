@@ -1,7 +1,6 @@
 from decimal import Decimal, DefaultContext
 from typing import Any, ClassVar
 
-from django.utils import timezone
 from rest_framework import serializers
 
 from .models import MAX_ACCOUNTS_PER_USER, MAX_TRANSACTION_AMOUNT, Account, Transaction
@@ -66,30 +65,15 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
         validated_data.pop("balance", None)
         initial_balance = validated_data.pop("initial_balance")
         account = super().create(validated_data)
-        self._record_transaction(account, initial_balance, "Initial balance")
+        account.record_initial_balance(initial_balance)
         return account
 
     def update(self, instance: Account, validated_data: dict[str, Any]) -> Account:
         balance = validated_data.pop("balance", None)
         account = super().update(instance, validated_data)
-        self._adjust_balance(account, balance)
-        return account
-
-    def _adjust_balance(self, account: Account, balance: Decimal | None) -> None:
         if balance is not None:
-            change = self._balance_change(account, balance)
-            self._record_transaction(account, change, "Manual Balance Adjustment")
-
-    def _record_transaction(
-        self, account: Account, amount: Decimal, description: str
-    ) -> None:
-        if amount != 0:
-            Transaction.objects.create(
-                account=account,
-                amount=amount,
-                description=description,
-                occurred_on=timezone.localdate(),
-            )
+            account.adjust_balance(self._balance_change(account, balance))
+        return account
 
     def _balance_change(self, account: Account, balance: Decimal) -> Decimal:
         current: Decimal = account.balance  # type: ignore[attr-defined]

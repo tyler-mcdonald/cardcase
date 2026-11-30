@@ -50,6 +50,22 @@ class Account(models.Model):
         self.deleted_at = timezone.now()
         self.save(update_fields=["deleted_at", "updated_at"])
 
+    def record_initial_balance(self, amount: Decimal) -> None:
+        self._record_transaction(amount, "Initial balance")
+
+    def adjust_balance(self, change: Decimal) -> None:
+        self._record_transaction(change, "Manual Balance Adjustment")
+
+    def _record_transaction(self, amount: Decimal, description: str) -> None:
+        """Record a transaction dated today, skipping zero amounts."""
+        if amount != 0:
+            Transaction.objects.create(
+                account=self,
+                amount=amount,
+                description=description,
+                occurred_on=timezone.localdate(),
+            )
+
 
 class Transaction(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
