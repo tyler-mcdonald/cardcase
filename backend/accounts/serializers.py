@@ -50,15 +50,20 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
     def validate_brand_domain(self, value: str) -> str:
         return value.lower()
 
+    def validate_balance(self, value: Decimal) -> Decimal:
+        if self.instance is not None:
+            self._balance_change(self.instance, value)
+        return value
+
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if self.instance is None and self._at_account_limit():
             raise serializers.ValidationError(
                 f"You can only have up to {MAX_ACCOUNTS_PER_USER} accounts."
             )
-        self._replace_balance_with_change(attrs)
         return attrs
 
     def create(self, validated_data: dict[str, Any]) -> Account:
+        validated_data.pop("balance", None)
         initial_balance = validated_data.pop("initial_balance")
         account = super().create(validated_data)
         if initial_balance > 0:
@@ -71,7 +76,10 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
         return account
 
     def update(self, instance: Account, validated_data: dict[str, Any]) -> Account:
-        balance_change = validated_data.pop("balance_change", Decimal(0))
+        balance = validated_data.pop("balance", None)
+        balance_change = (
+            Decimal(0) if balance is None else self._balance_change(instance, balance)
+        )
         account = super().update(instance, validated_data)
         self._record_balance_adjustment(account, balance_change)
         return account
@@ -85,20 +93,12 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
                 occurred_on=timezone.localdate(),
             )
 
-    def _replace_balance_with_change(self, attrs: dict[str, Any]) -> None:
-        """Swap a requested balance for the change needed to reach it, on update only."""
-        balance = attrs.pop("balance", None)
-        if self.instance is not None and balance is not None:
-            attrs["balance_change"] = self._balance_change(self.instance, balance)
-
     def _balance_change(self, account: Account, balance: Decimal) -> Decimal:
         current: Decimal = account.balance  # type: ignore[attr-defined]
         change = balance - current
         if abs(change) > MAX_TRANSACTION_AMOUNT:
             raise serializers.ValidationError(
-                {
-                    "balance": f"Ensure the balance changes by no more than {MAX_TRANSACTION_AMOUNT}."
-                }
+                f"Ensure the balance changes by no more than {MAX_TRANSACTION_AMOUNT}."
             )
         return change
 
