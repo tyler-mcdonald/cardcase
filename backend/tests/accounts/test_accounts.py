@@ -738,7 +738,7 @@ def test_max_transaction_amount_matches_amount_field() -> None:
 @pytest.mark.parametrize(
     "balance", ["100000000.00", "-100000000.00", "1e30", "1" * 31, "-" + "9" * 40]
 )
-def test_update_balance_rejects_change_over_the_largest_amount(
+def test_update_rejects_too_large_balance_without_saving(
     auth_client: Client, user: User, balance: str
 ) -> None:
     account = create_account(user, name="Amazon")
