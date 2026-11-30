@@ -190,7 +190,7 @@ function EditableBalanceField({
       required
       min={undefined}
       allowNegative
-      fixedDecimalScale={!focused}
+      fixedDecimalScale={!focused || !Number.isInteger(balance)}
       description={
         focused
           ? "An adjustment transaction will be created automatically when updating the balance."

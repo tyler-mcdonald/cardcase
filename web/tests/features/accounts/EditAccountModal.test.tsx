@@ -109,15 +109,31 @@ describe("EditAccountModal", () => {
     expect(input.style.color).toBe("var(--mantine-color-red-text)");
   });
 
-  it("pads the balance to two decimals only when not focused", async () => {
+  it("drops a whole balance's .00 only while focused", async () => {
     renderForm();
 
     fireEvent.focus(balanceInput());
     await screen.findByText(/adjustment transaction will be created/i);
-    changeBalance("200.5");
-    expect(balanceInput().value).toBe("$200.5");
+    expect(balanceInput().value).toBe("$250");
 
     fireEvent.blur(balanceInput());
+    expect(balanceInput().value).toBe("$250.00");
+  });
+
+  it("keeps a non-whole balance at two decimals while focused", async () => {
+    renderWithProviders(
+      <EditAccountModal
+        account={{ ...account, balance: "250.50" }}
+        opened
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.focus(balanceInput());
+    await screen.findByText(/adjustment transaction will be created/i);
+    expect(balanceInput().value).toBe("$250.50");
+
+    changeBalance("200.5");
     expect(balanceInput().value).toBe("$200.50");
   });
 
