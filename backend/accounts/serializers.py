@@ -50,8 +50,14 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
         return value.lower()
 
     def validate_balance(self, value: Decimal) -> Decimal:
-        if self.instance is not None:
-            self._balance_change(self.instance, value)
+        if (
+            self.instance is not None
+            and abs(value - self._current_balance(self.instance))
+            > MAX_TRANSACTION_AMOUNT
+        ):
+            raise serializers.ValidationError(
+                f"Ensure the balance changes by no more than {MAX_TRANSACTION_AMOUNT}."
+            )
         return value
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
@@ -72,17 +78,11 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
         balance = validated_data.pop("balance", None)
         account = super().update(instance, validated_data)
         if balance is not None:
-            account.adjust_balance(self._balance_change(account, balance))
+            account.adjust_balance(balance - self._current_balance(account))
         return account
 
-    def _balance_change(self, account: Account, balance: Decimal) -> Decimal:
-        current: Decimal = account.balance  # type: ignore[attr-defined]
-        change = balance - current
-        if abs(change) > MAX_TRANSACTION_AMOUNT:
-            raise serializers.ValidationError(
-                f"Ensure the balance changes by no more than {MAX_TRANSACTION_AMOUNT}."
-            )
-        return change
+    def _current_balance(self, account: Account) -> Decimal:
+        return account.balance  # type: ignore[attr-defined, no-any-return]
 
     def _at_account_limit(self) -> bool:
         user = self.context["request"].user
