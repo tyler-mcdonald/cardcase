@@ -9,7 +9,3 @@
   padding-bottom: max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
   background-color: var(--mantine-color-body);
 }
-
-.bar button {
-  --button-height: 44px;
-}

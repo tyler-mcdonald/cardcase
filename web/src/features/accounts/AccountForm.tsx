@@ -149,7 +149,11 @@ export function AccountForm({
       {formError && <FormError message={formError} />}
       {isMobile ? (
         <>
-          <div className={classes.mobileSecondaryAction}>{secondaryAction}</div>
+          {secondaryAction && (
+            <div className={classes.mobileSecondaryAction}>
+              {secondaryAction}
+            </div>
+          )}
           <MobileFormActions
             submitButton={submitButton}
             cancelButton={cancelButton}

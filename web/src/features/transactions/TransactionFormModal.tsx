@@ -132,7 +132,7 @@ export function TransactionFormModal({
             onClick={onDelete}
             disabled={mutation.isPending}
           >
-            Delete transaction
+            Delete
           </Button>
         )}
         <MobileFormActions
