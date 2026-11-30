@@ -11,6 +11,7 @@ import { DateInput } from "@mantine/dates";
 import { isNotEmpty, useForm, type UseFormReturnType } from "@mantine/form";
 import { type FocusEvent, type ReactNode, useEffect, useState } from "react";
 import { FormError } from "@/components/FormError";
+import { MobileFormActions } from "@/components/MobileFormActions";
 import { MoneyInput } from "@/components/MoneyInput";
 import { BrandNameInput } from "@/features/brands/BrandNameInput";
 import type { Brand } from "@/features/brands/types";
@@ -166,11 +167,17 @@ export function AccountForm({
       />
       {formError && <FormError message={formError} />}
       {isMobile ? (
-        <MobileFormActions
-          submitButton={submitButton}
-          cancelButton={cancelButton}
-          secondaryAction={secondaryAction}
-        />
+        <>
+          {secondaryAction && (
+            <div className={classes.mobileSecondaryAction}>
+              {secondaryAction}
+            </div>
+          )}
+          <MobileFormActions
+            submitButton={submitButton}
+            cancelButton={cancelButton}
+          />
+        </>
       ) : (
         <DesktopFormActions
           submitButton={submitButton}
@@ -241,20 +248,6 @@ type FormActionsProps = {
   cancelButton: ReactNode;
   secondaryAction?: ReactNode;
 };
-
-function MobileFormActions({
-  submitButton,
-  cancelButton,
-  secondaryAction,
-}: FormActionsProps) {
-  return (
-    <Stack gap="xs">
-      {submitButton}
-      {cancelButton}
-      {secondaryAction}
-    </Stack>
-  );
-}
 
 function DesktopFormActions({
   submitButton,

@@ -1,0 +1,11 @@
+.bar {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs);
+  margin-top: auto;
+  padding-top: var(--mantine-spacing-sm);
+  padding-bottom: max(var(--mantine-spacing-sm), env(safe-area-inset-bottom));
+  background-color: var(--mantine-color-body);
+}

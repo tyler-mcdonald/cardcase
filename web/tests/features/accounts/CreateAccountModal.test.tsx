@@ -261,6 +261,18 @@ describe("CreateAccountModal", () => {
     );
   });
 
+  it("puts Cancel before Add account on mobile", () => {
+    mockMobileViewport();
+    renderForm();
+
+    const actions = ["Cancel", "Add account"];
+    const names = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent)
+      .filter((name) => actions.includes(name ?? ""));
+    expect(names).toEqual(actions);
+  });
+
   it("doesn't open full screen on desktop", () => {
     renderForm();
 

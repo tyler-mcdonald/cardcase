@@ -1830,6 +1830,17 @@ describe("the transactions list on mobile", () => {
     expect(mockedUpdateTransaction).not.toHaveBeenCalled();
   });
 
+  it("orders the actions Delete, Cancel, then Save", async () => {
+    await openEditForm();
+
+    const actions = ["Delete", "Cancel", "Save"];
+    const names = form()
+      .getAllByRole("button")
+      .map((button) => button.textContent)
+      .filter((name) => actions.includes(name ?? ""));
+    expect(names).toEqual(actions);
+  });
+
   it("closes without saving on cancel", async () => {
     await openEditForm();
 

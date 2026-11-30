@@ -4,13 +4,13 @@ import {
   Input,
   Modal,
   SegmentedControl,
-  SimpleGrid,
   Stack,
   TextInput,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
 import { useId } from "@mantine/hooks";
 import { FormError } from "@/components/FormError";
+import { MobileFormActions } from "@/components/MobileFormActions";
 import { MoneyInput } from "@/components/MoneyInput";
 import { AccountSelect } from "@/features/accounts/AccountSelect";
 import type { AccountLabel } from "@/features/accounts/types";
@@ -128,11 +128,23 @@ export function TransactionFormModal({
           />
           {saveError && <FormError message={saveError} />}
         </Stack>
-        <Stack gap="xs" className={classes.actions}>
-          <Button type="submit" loading={mutation.isPending}>
-            Save
+        {onDelete && (
+          <Button
+            color="red"
+            fullWidth
+            onClick={onDelete}
+            disabled={mutation.isPending}
+          >
+            Delete
           </Button>
-          <SimpleGrid cols={onDelete ? 2 : 1} spacing="xs">
+        )}
+        <MobileFormActions
+          submitButton={
+            <Button type="submit" loading={mutation.isPending}>
+              Save
+            </Button>
+          }
+          cancelButton={
             <Button
               variant="default"
               onClick={cancel}
@@ -140,17 +152,8 @@ export function TransactionFormModal({
             >
               Cancel
             </Button>
-            {onDelete && (
-              <Button
-                color="red"
-                onClick={onDelete}
-                disabled={mutation.isPending}
-              >
-                Delete
-              </Button>
-            )}
-          </SimpleGrid>
-        </Stack>
+          }
+        />
       </Stack>
     </Modal>
   );

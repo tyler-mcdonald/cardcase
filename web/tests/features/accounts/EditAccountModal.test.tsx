@@ -638,11 +638,11 @@ describe("EditAccountModal", () => {
     );
   });
 
-  it("orders the actions Save, Cancel, then Delete account on mobile", () => {
+  it("orders the actions Delete account, Cancel, then Save on mobile", () => {
     mockMobileViewport();
     renderForm();
 
-    const actions = ["Save changes", "Cancel", "Delete account"];
+    const actions = ["Delete account", "Cancel", "Save changes"];
     const names = screen
       .getAllByRole("button")
       .map((button) => button.textContent)
