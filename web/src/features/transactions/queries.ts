@@ -35,7 +35,7 @@ const DELETE_TRANSACTION_MUTATION_KEY = [
   "delete",
 ] as const;
 
-function invalidateTransactionsAndAccounts(queryClient: QueryClient) {
+export function invalidateTransactionsAndAccounts(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY }),
     queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY }),

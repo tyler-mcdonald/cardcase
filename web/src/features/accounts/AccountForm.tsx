@@ -74,7 +74,7 @@ export function AccountForm({
     validate: {
       name: isNotEmpty("Name is required"),
       initial_balance: validateInitialBalance,
-      balance: (value) => (editableBalance ? validateBalance(value) : null),
+      ...(editableBalance && { balance: validateBalance }),
     },
     transformValues: (values) => ({ ...values, name: values.name.trim() }),
   });
@@ -182,7 +182,7 @@ function EditableBalanceField({
 }) {
   const [focused, setFocused] = useState(false);
   const { onFocus, onBlur, ...balanceProps } = form.getInputProps("balance");
-  const balance = Number(form.values.balance);
+  const balance = Number(balanceProps.value);
 
   return (
     <MoneyInput
