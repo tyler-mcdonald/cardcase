@@ -21,7 +21,15 @@
 }
 
 .modalContent[data-full-screen] {
+  display: flex;
+  flex-direction: column;
   align-self: stretch;
+}
+
+.modalContent[data-full-screen] .modalBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
 :where([data-mantine-color-scheme="dark"]) .paginationControl[data-active] {

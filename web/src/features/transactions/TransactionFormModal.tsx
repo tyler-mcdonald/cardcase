@@ -73,7 +73,6 @@ export function TransactionFormModal({
       closeOnClickOutside={false}
       closeOnEscape={false}
       closeButtonProps={{ size: "xl", "aria-label": "Close" }}
-      classNames={{ content: classes.content, body: classes.body }}
     >
       <form className={classes.form} onSubmit={save}>
         <Stack>
