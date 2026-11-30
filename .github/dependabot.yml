@@ -3,51 +3,57 @@ updates:
   - package-ecosystem: npm
     directory: /web
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       web:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: uv
     directory: /backend
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       backend:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: docker
     directories:
       - /backend
       - /web
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       docker:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: docker-compose
     directory: /backend
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       docker-compose:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: github-actions
     directories:
       - /
       - /.github/actions/*
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       actions:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: pre-commit
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    assignees: ["tyler-mcdonald"]
     groups:
       pre-commit:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
