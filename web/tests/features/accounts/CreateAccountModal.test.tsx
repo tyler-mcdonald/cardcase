@@ -184,6 +184,11 @@ describe("CreateAccountModal", () => {
         "Ensure that there are no more than 10 digits in total.",
       ),
     ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("textbox", { name: /initial balance/i })
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
   });
 
   it("submits the expiration date as a calendar date", async () => {

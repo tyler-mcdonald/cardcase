@@ -15,3 +15,7 @@
 .typeInput:checked + .typeLabel[data-disabled] {
   color: var(--sc-label-color, var(--mantine-color-disabled-color));
 }
+
+.negativeBalance {
+  color: var(--mantine-color-red-text);
+}
