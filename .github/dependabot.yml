@@ -8,11 +8,6 @@ updates:
     groups:
       web:
         update-types: ["minor", "patch"]
-      web-major:
-        update-types: ["major"]
-      web-security:
-        applies-to: security-updates
-        patterns: ["*"]
 
   - package-ecosystem: uv
     directory: /backend
@@ -22,11 +17,6 @@ updates:
     groups:
       backend:
         update-types: ["minor", "patch"]
-      backend-major:
-        update-types: ["major"]
-      backend-security:
-        applies-to: security-updates
-        patterns: ["*"]
 
   - package-ecosystem: docker
     directories:
@@ -38,8 +28,6 @@ updates:
     groups:
       docker:
         update-types: ["minor", "patch"]
-      docker-major:
-        update-types: ["major"]
 
   - package-ecosystem: docker-compose
     directory: /backend
@@ -49,8 +37,6 @@ updates:
     groups:
       docker-compose:
         update-types: ["minor", "patch"]
-      docker-compose-major:
-        update-types: ["major"]
 
   - package-ecosystem: github-actions
     directories:
@@ -62,8 +48,6 @@ updates:
     groups:
       actions:
         update-types: ["minor", "patch"]
-      actions-major:
-        update-types: ["major"]
 
   - package-ecosystem: pre-commit
     directory: /
@@ -73,5 +57,3 @@ updates:
     groups:
       pre-commit:
         update-types: ["minor", "patch"]
-      pre-commit-major:
-        update-types: ["major"]
