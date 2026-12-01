@@ -5,7 +5,7 @@ from django.test import Client
 from pytest_django import Settings
 
 from accounts import views
-from accounts.reminders import ReminderRunResult
+from accounts.reminders import ReminderRun
 from tests.client import ApiResponse
 
 URL = "/v1/expiry-reminders/run"
@@ -15,7 +15,7 @@ SECRET = "test-cron-secret"
 @pytest.fixture
 def run_reminders(monkeypatch: pytest.MonkeyPatch, settings: Settings) -> Mock:
     settings.CRON_SECRET = SECRET
-    mock = Mock(return_value=ReminderRunResult(sent=2, failed=0))
+    mock = Mock(return_value=ReminderRun(sent=2, failed=0))
     monkeypatch.setattr(views, "send_expiry_reminders", mock)
     return mock
 
@@ -44,7 +44,7 @@ def test_accepts_lowercase_bearer_scheme(client: Client, run_reminders: Mock) ->
 def test_returns_error_when_any_reminder_fails(
     client: Client, run_reminders: Mock
 ) -> None:
-    run_reminders.return_value = ReminderRunResult(sent=1, failed=1)
+    run_reminders.return_value = ReminderRun(sent=1, failed=1)
 
     response = _post(client)
 
