@@ -14,10 +14,11 @@ import {
   logout,
   startDemo,
   deleteMe,
+  updateMe,
   type SessionData,
 } from "./api";
 import { announceUserChange } from "./session-channel";
-import type { User } from "./types";
+import type { UserUpdate, User } from "./types";
 
 const SESSION_QUERY_KEY = ["session"] as const;
 
@@ -90,6 +91,23 @@ export function useLogout() {
 async function startDemoSession() {
   await startDemo();
   return getSession();
+}
+
+type UserUpdateVariables = { userId: User["id"]; update: UserUpdate };
+
+export function useUpdateMe() {
+  const queryClient = useQueryClient();
+
+  function applyUserUpdate(saved: UserUpdate, { userId }: UserUpdateVariables) {
+    queryClient.setQueryData<User | null>(SESSION_QUERY_KEY, (user) =>
+      user?.id === userId ? { ...user, ...saved } : user,
+    );
+  }
+
+  return useMutation({
+    mutationFn: ({ update }: UserUpdateVariables) => updateMe(update),
+    onSuccess: applyUserUpdate,
+  });
 }
 
 export function useDeleteUserAccount() {

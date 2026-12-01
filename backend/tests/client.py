@@ -15,6 +15,7 @@ class ApiResponse(Protocol):
 
 
 AUTH_BASE = "/_allauth/browser/v1"
+API_BASE = "/v1"
 
 
 def _get(client: Client, path: str, base: str) -> ApiResponse:
@@ -78,3 +79,6 @@ class ScopedClient:
 
 def scoped(base: str) -> ScopedClient:
     return ScopedClient(base)
+
+
+api = scoped(API_BASE)

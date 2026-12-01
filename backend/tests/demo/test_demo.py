@@ -18,7 +18,7 @@ from demo.services import (
     create_demo_user,
 )
 from tests.accounts.factories import create_account, create_transaction
-from tests.client import AUTH_BASE, ApiResponse, get_session, scoped
+from tests.client import AUTH_BASE, ApiResponse, api, get_session, scoped
 from users.adapter import AccountAdapter
 from users.models import User
 
@@ -27,7 +27,6 @@ pytestmark = pytest.mark.django_db
 DEMO_START_RATE_LIMIT = 5
 
 auth = scoped(AUTH_BASE)
-api = scoped("/v1")
 
 
 def _start(client: Client) -> ApiResponse:

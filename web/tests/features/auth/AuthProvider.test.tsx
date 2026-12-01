@@ -1,11 +1,23 @@
 import type { ReactNode } from "react";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/features/auth/AuthProvider";
 import { useAuth } from "@/features/auth/use-auth";
-import { useLogout, useStartDemo } from "@/features/auth/queries";
-import { getSession, logout, startDemo } from "@/features/auth/api";
+import {
+  sessionQuery,
+  useConfirmLoginCode,
+  useLogout,
+  useStartDemo,
+} from "@/features/auth/queries";
+import type { UserUpdate, User } from "@/features/auth/types";
+import {
+  confirmLoginCode,
+  getSession,
+  logout,
+  startDemo,
+  updateMe,
+} from "@/features/auth/api";
 import {
   SESSION_CHANNEL_NAME,
   USER_CHANGED_MESSAGE,
@@ -22,6 +34,8 @@ vi.mock("@/features/auth/api");
 const mockedGetSession = vi.mocked(getSession);
 const mockedLogout = vi.mocked(logout);
 const mockedStartDemo = vi.mocked(startDemo);
+const mockedUpdateMe = vi.mocked(updateMe);
+const mockedConfirmLoginCode = vi.mocked(confirmLoginCode);
 
 function Wrapper({ children }: { children: ReactNode }) {
   return (
@@ -181,6 +195,108 @@ describe("AuthProvider", () => {
 
     await waitFor(() => expect(result.current.auth.user).toBeNull());
     expect(signal?.aborted).toBe(true);
+  });
+
+  describe("time zone", () => {
+    const BROWSER_TIME_ZONE = "America/Chicago";
+
+    beforeEach(() => {
+      vi.spyOn(
+        Intl.DateTimeFormat.prototype,
+        "resolvedOptions",
+      ).mockReturnValue({
+        ...new Intl.DateTimeFormat().resolvedOptions(),
+        timeZone: BROWSER_TIME_ZONE,
+      });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ["has none stored", null],
+      ["has a different one stored", "Europe/London"],
+    ])(
+      "sends the browser's time zone when the user %s",
+      async (_, storedTimeZone) => {
+        mockedGetSession.mockResolvedValueOnce(
+          sessionResponse(makeUser({ time_zone: storedTimeZone })),
+        );
+        mockedUpdateMe.mockResolvedValueOnce({ time_zone: BROWSER_TIME_ZONE });
+
+        const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+
+        await waitFor(() =>
+          expect(result.current.user?.time_zone).toBe(BROWSER_TIME_ZONE),
+        );
+        expect(mockedUpdateMe).toHaveBeenCalledOnce();
+        expect(mockedUpdateMe.mock.calls[0][0]).toEqual({
+          time_zone: BROWSER_TIME_ZONE,
+        });
+      },
+    );
+
+    it("sends nothing when the stored time zone matches the browser's", async () => {
+      mockedGetSession.mockResolvedValueOnce(
+        sessionResponse(makeUser({ time_zone: BROWSER_TIME_ZONE })),
+      );
+
+      const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+
+      await waitFor(() => expect(result.current.user).toBeTruthy());
+      expect(mockedUpdateMe).not.toHaveBeenCalled();
+    });
+
+    it("keeps a sync for the previous user out of the next user's session", async () => {
+      const nextUser = makeUser({
+        email: "next@example.com",
+        time_zone: BROWSER_TIME_ZONE,
+      });
+      mockedGetSession.mockResolvedValueOnce(
+        sessionResponse(makeUser({ time_zone: null })),
+      );
+      mockedConfirmLoginCode.mockResolvedValueOnce(sessionResponse(nextUser));
+      let resolveUpdate: (update: UserUpdate) => void = () => {};
+      mockedUpdateMe.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveUpdate = resolve;
+        }),
+      );
+
+      const { result } = renderHook(
+        () => ({
+          auth: useAuth(),
+          confirm: useConfirmLoginCode(),
+          queryClient: useQueryClient(),
+        }),
+        { wrapper: Wrapper },
+      );
+
+      await waitFor(() => expect(mockedUpdateMe).toHaveBeenCalledOnce());
+      result.current.confirm.mutate("123456");
+      await waitFor(() =>
+        expect(result.current.auth.user?.email).toBe("next@example.com"),
+      );
+      await act(async () => {
+        resolveUpdate({ time_zone: "Asia/Tokyo" });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(
+        result.current.queryClient.getQueryData<User>(sessionQuery().queryKey)
+          ?.time_zone,
+      ).toBe(BROWSER_TIME_ZONE);
+    });
+
+    it("sends nothing when no user is signed in", async () => {
+      mockedGetSession.mockResolvedValueOnce(sessionResponse(null));
+
+      const { result } = renderHook(() => useAuth(), { wrapper: Wrapper });
+
+      await waitFor(() => expect(result.current.user).toBeNull());
+      expect(mockedUpdateMe).not.toHaveBeenCalled();
+    });
   });
 
   describe("across tabs", () => {
