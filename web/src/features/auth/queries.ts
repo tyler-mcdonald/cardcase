@@ -14,6 +14,7 @@ import {
   logout,
   startDemo,
   deleteMe,
+  updateMe,
   type SessionData,
 } from "./api";
 import { announceUserChange } from "./session-channel";
@@ -90,6 +91,17 @@ export function useLogout() {
 async function startDemoSession() {
   await startDemo();
   return getSession();
+}
+
+export function useUpdateMe() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateMe,
+    onSuccess: (update) =>
+      queryClient.setQueryData<User | null>(SESSION_QUERY_KEY, (user) =>
+        user ? { ...user, ...update } : user,
+      ),
+  });
 }
 
 export function useDeleteUserAccount() {
