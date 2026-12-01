@@ -95,10 +95,6 @@ async function startDemoSession() {
 
 type UserUpdateVariables = { userId: User["id"]; update: UserUpdate };
 
-function updateUser({ update }: UserUpdateVariables) {
-  return updateMe(update);
-}
-
 function applyUserUpdate(
   queryClient: QueryClient,
   saved: UserUpdate,
@@ -112,7 +108,7 @@ function applyUserUpdate(
 export function useUpdateMe() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: updateUser,
+    mutationFn: ({ update }: UserUpdateVariables) => updateMe(update),
     onSuccess: (saved, variables) =>
       applyUserUpdate(queryClient, saved, variables),
   });
