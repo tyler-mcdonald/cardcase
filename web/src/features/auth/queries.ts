@@ -95,22 +95,18 @@ async function startDemoSession() {
 
 type UserUpdateVariables = { userId: User["id"]; update: UserUpdate };
 
-function applyUserUpdate(
-  queryClient: QueryClient,
-  saved: UserUpdate,
-  { userId }: UserUpdateVariables,
-) {
-  queryClient.setQueryData<User | null>(SESSION_QUERY_KEY, (user) =>
-    user?.id === userId ? { ...user, ...saved } : user,
-  );
-}
-
 export function useUpdateMe() {
   const queryClient = useQueryClient();
+
+  function applyUserUpdate(saved: UserUpdate, { userId }: UserUpdateVariables) {
+    queryClient.setQueryData<User | null>(SESSION_QUERY_KEY, (user) =>
+      user?.id === userId ? { ...user, ...saved } : user,
+    );
+  }
+
   return useMutation({
     mutationFn: ({ update }: UserUpdateVariables) => updateMe(update),
-    onSuccess: (saved, variables) =>
-      applyUserUpdate(queryClient, saved, variables),
+    onSuccess: applyUserUpdate,
   });
 }
 
