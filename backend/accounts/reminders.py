@@ -46,13 +46,13 @@ def send_expiry_reminders() -> ReminderRun:
 
 def _remind_user(user: User, accounts: list[Account]) -> bool | None:
     """Send the user's due reminder; True if sent, False if failed, None if not due."""
-    local_now = timezone.now().astimezone(ZoneInfo(user.time_zone or "UTC"))
-    if local_now.time() < reminder_send_time(user):
-        return None
-    due = _due_accounts(accounts, local_now.date())
-    if not due:
-        return None
     try:
+        local_now = timezone.now().astimezone(ZoneInfo(user.time_zone or "UTC"))
+        if local_now.time() < reminder_send_time(user):
+            return None
+        due = _due_accounts(accounts, local_now.date())
+        if not due:
+            return None
         _send_reminder(user, due)
     except Exception:
         logger.exception("Failed to send expiry reminder to user %s", user.pk)
