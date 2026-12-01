@@ -8,12 +8,10 @@ from rest_framework.exceptions import NotAuthenticated
 
 from accounts.models import Account, Transaction
 from tests.accounts.factories import create_account, create_transaction
-from tests.client import ApiResponse, get_session, scoped
+from tests.client import ApiResponse, api, get_session
 from users.models import User
 
 pytestmark = pytest.mark.django_db
-
-api = scoped("/v1")
 
 
 def _delete_me(client: Client) -> ApiResponse:

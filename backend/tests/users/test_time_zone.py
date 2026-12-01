@@ -3,12 +3,10 @@ from typing import Any
 import pytest
 from django.test import Client
 
-from tests.client import ApiResponse, get_session, scoped
+from tests.client import ApiResponse, api, get_session
 from users.models import User
 
 pytestmark = pytest.mark.django_db
-
-api = scoped("/v1")
 
 
 def _patch_me(client: Client, data: dict[str, Any]) -> ApiResponse:
