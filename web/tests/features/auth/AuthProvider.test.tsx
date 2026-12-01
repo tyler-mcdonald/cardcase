@@ -11,7 +11,11 @@ import {
   USER_CHANGED_MESSAGE,
 } from "@/features/auth/session-channel";
 import { TestProviders } from "@tests/TestProviders";
-import { sessionResponse, TEST_USER } from "@tests/features/auth/fixtures";
+import {
+  makeUser,
+  sessionResponse,
+  TEST_USER,
+} from "@tests/features/auth/fixtures";
 
 vi.mock("@/features/auth/api");
 
@@ -121,7 +125,9 @@ describe("AuthProvider", () => {
     mockedGetSession
       .mockResolvedValueOnce(sessionResponse(null))
       .mockResolvedValueOnce(
-        sessionResponse({ id: "2", email: "demo@example.com", is_demo: true }),
+        sessionResponse(
+          makeUser({ id: "2", email: "demo@example.com", is_demo: true }),
+        ),
       );
     mockedStartDemo.mockResolvedValueOnce(null);
 

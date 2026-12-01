@@ -4,10 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/features/auth/AuthProvider";
 import { DemoEntry } from "@/features/auth/DemoEntry";
 import { getSession, logout, startDemo } from "@/features/auth/api";
-import type { User } from "@/features/auth/types";
 import { ApiError } from "@/lib/api/errors";
 import { renderWithProviders } from "@tests/render";
-import { sessionResponse } from "@tests/features/auth/fixtures";
+import { makeUser, sessionResponse } from "@tests/features/auth/fixtures";
 
 vi.mock("@/features/auth/api");
 
@@ -15,12 +14,12 @@ const mockedGetSession = vi.mocked(getSession);
 const mockedLogout = vi.mocked(logout);
 const mockedStartDemo = vi.mocked(startDemo);
 
-const realUser: User = { id: "1", email: "me@example.com", is_demo: false };
-const demoUser: User = {
+const realUser = makeUser({ id: "1", email: "me@example.com" });
+const demoUser = makeUser({
   id: "2",
   email: "demo-2@demo.invalid",
   is_demo: true,
-};
+});
 
 function renderDemoEntry() {
   return renderWithProviders(
