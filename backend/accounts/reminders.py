@@ -1,13 +1,15 @@
 import logging
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
+from functools import reduce
 from itertools import groupby
+from operator import or_
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db.models import F, QuerySet
+from django.db.models import F, Q, QuerySet
 from django.template.loader import render_to_string
 from django.utils import timezone
 
@@ -126,7 +128,8 @@ def _reminder_context(accounts: list[Account]) -> dict[str, Any]:
 
 
 def _mark_reminded(accounts: list[Account]) -> None:
-    for account in accounts:
-        Account.objects.filter(pk=account.pk, expires_on=account.expires_on).update(
-            reminded_expires_on=account.expires_on
-        )
+    """Mark the accounts reminded, skipping any whose expiry changed since loading."""
+    unchanged = reduce(
+        or_, (Q(pk=account.pk, expires_on=account.expires_on) for account in accounts)
+    )
+    Account.objects.filter(unchanged).update(reminded_expires_on=F("expires_on"))
