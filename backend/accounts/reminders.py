@@ -97,7 +97,7 @@ def _candidate_accounts() -> QuerySet[Account]:
 
 
 def _accounts_to_remind_now(user: User, accounts: list[Account]) -> list[Account]:
-    """Accounts in the user's local window, or none before their send time."""
+    """Accounts expiring within the window by the user's local date, once past send time."""
     local_now = _local_now(user)
     if local_now is None or local_now.time() < reminder_send_time(user):
         return []
