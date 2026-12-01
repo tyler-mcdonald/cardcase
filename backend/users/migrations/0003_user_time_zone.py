@@ -14,6 +14,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='user',
             name='time_zone',
-            field=models.CharField(default=None, max_length=64, null=True, validators=[users.models.validate_time_zone]),
+            field=models.CharField(max_length=64, null=True, validators=[users.models.validate_time_zone]),
         ),
     ]

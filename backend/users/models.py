@@ -54,7 +54,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_staff = models.BooleanField(default=False)
     is_demo = models.BooleanField(default=False)
     time_zone = models.CharField(
-        max_length=64, null=True, default=None, validators=[validate_time_zone]
+        max_length=64, null=True, validators=[validate_time_zone]
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
