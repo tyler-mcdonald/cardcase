@@ -1,7 +1,12 @@
 from django.urls import path
 from rest_framework.routers import SimpleRouter
 
-from .views import AccountViewSet, TransactionViewSet, UserTransactionViewSet
+from .views import (
+    AccountViewSet,
+    ExpiryRemindersRunView,
+    TransactionViewSet,
+    UserTransactionViewSet,
+)
 
 router = SimpleRouter(trailing_slash=False)
 router.register("accounts", AccountViewSet, basename="account")
@@ -24,5 +29,10 @@ urlpatterns = router.urls + [
         "accounts/<str:account_id>/transactions/<str:pk>",
         transaction_detail,
         name="account-transaction-detail",
+    ),
+    path(
+        "expiry-reminders/run",
+        ExpiryRemindersRunView.as_view(),
+        name="expiry-reminders-run",
     ),
 ]

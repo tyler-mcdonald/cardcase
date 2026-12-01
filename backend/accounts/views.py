@@ -1,19 +1,24 @@
+import secrets
 from typing import Any
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import QuerySet
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.generics import get_object_or_404
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
+from rest_framework.views import APIView
 
 from users.models import User
 
 from .filters import TransactionFilter
 from .models import MAX_ACCOUNTS_PER_USER, Account, Transaction
+from .reminders import send_expiry_reminders
 from .serializers import AccountSerializer, TransactionSerializer
 
 
@@ -95,4 +100,30 @@ class UserTransactionViewSet(UserScopedViewSet):
             )
             .select_related("account")
             .order_by("-occurred_on", "account__name", "-created_at", "-id")
+        )
+
+
+class HasCronSecret(BasePermission):
+    def has_permission(self, request: Request, view: APIView) -> bool:
+        expected = settings.CRON_SECRET
+        scheme, _, given = request.headers.get("Authorization", "").partition(" ")
+        return bool(
+            expected
+            and given
+            and scheme == "Bearer"
+            and secrets.compare_digest(given.encode(), expected.encode())
+        )
+
+
+class ExpiryRemindersRunView(APIView):
+    authentication_classes = ()
+    permission_classes = (HasCronSecret,)
+
+    def post(self, request: Request) -> Response:
+        result = send_expiry_reminders()
+        return Response(
+            {"sent": result.sent, "failed": result.failed},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            if result.failed
+            else status.HTTP_200_OK,
         )
