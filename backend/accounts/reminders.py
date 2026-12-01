@@ -28,6 +28,8 @@ MAX_TIME_ZONE_DATE_SHIFT = timedelta(days=1)
 
 @dataclass(frozen=True)
 class ReminderRun:
+    """Counts of reminder emails sent and failed in one run."""
+
     sent: int
     failed: int
 
