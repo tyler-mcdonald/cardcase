@@ -55,7 +55,6 @@ class Account(models.Model):
         max_length=253, blank=True, default="", validators=[DomainNameValidator()]
     )
     expires_on = models.DateField(null=True, blank=True)
-    reminded_expires_on = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
@@ -88,6 +87,36 @@ class Account(models.Model):
                 description=description,
                 occurred_on=timezone.localdate(),
             )
+
+
+class ExpiryReminder(models.Model):
+    """A reminder sent about an account's expiry date."""
+
+    class Kind(models.TextChoices):
+        THIRTY_DAYS = "30_days", "30 days before"
+
+    class Channel(models.TextChoices):
+        EMAIL = "email", "Email"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    account = models.ForeignKey(
+        Account, on_delete=models.CASCADE, related_name="expiry_reminders"
+    )
+    expires_on = models.DateField()
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    channel = models.CharField(max_length=20, choices=Channel.choices)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.UniqueConstraint(
+                fields=["account", "expires_on", "kind", "channel"],
+                name="unique_expiry_reminder",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} {self.channel} reminder for {self.account}"
 
 
 class Transaction(models.Model):

@@ -10,7 +10,7 @@ from django.core import mail
 from django.core.mail.backends.locmem import EmailBackend
 from django.core.management import call_command
 
-from accounts.models import Account
+from accounts.models import Account, ExpiryReminder
 from accounts.reminders import ReminderRun, reminder_send_time, send_expiry_reminders
 from tests.accounts.factories import create_account
 from users.models import User
@@ -39,9 +39,12 @@ def owner(user: User) -> User:
     return _verify(user)
 
 
-def _reminded(account: Account) -> date | None:
-    account.refresh_from_db()
-    return account.reminded_expires_on
+def _reminded(account: Account) -> list[date]:
+    return list(
+        account.expiry_reminders.order_by("expires_on").values_list(
+            "expires_on", flat=True
+        )
+    )
 
 
 def _fail_sends(monkeypatch: pytest.MonkeyPatch, failing_email: str) -> None:
@@ -68,7 +71,7 @@ def test_reminds_about_accounts_at_the_window_edges(
 
     assert send_expiry_reminders() == ReminderRun(sent=1, failed=0)
     assert mail.outbox[0].to == [owner.email]
-    assert _reminded(account) == expires_on
+    assert _reminded(account) == [expires_on]
 
 
 @pytest.mark.parametrize("expires_on", [date(2026, 3, 3), date(2026, 4, 4), None])
@@ -93,8 +96,8 @@ def test_marks_every_reminded_account(owner: User) -> None:
 
     send_expiry_reminders()
 
-    assert _reminded(first) == TODAY
-    assert _reminded(second) == date(2026, 3, 20)
+    assert _reminded(first) == [TODAY]
+    assert _reminded(second) == [date(2026, 3, 20)]
 
 
 def test_reminds_once_per_expiry_date(owner: User) -> None:
@@ -113,7 +116,7 @@ def test_reminds_again_after_expiry_date_changes(owner: User) -> None:
     account.save()
 
     assert send_expiry_reminders() == ReminderRun(sent=1, failed=0)
-    assert _reminded(account) == date(2026, 3, 10)
+    assert _reminded(account) == [TODAY, date(2026, 3, 10)]
 
 
 def test_waits_until_the_users_local_send_time(owner: User) -> None:
@@ -201,7 +204,7 @@ def test_failed_send_is_counted_and_does_not_stop_others(
 
     assert send_expiry_reminders() == ReminderRun(sent=1, failed=1)
     assert mail.outbox[0].to == [other_user.email]
-    assert _reminded(failing) is None
+    assert _reminded(failing) == []
 
 
 def test_invalid_time_zone_is_skipped_and_does_not_stop_others(
@@ -214,10 +217,10 @@ def test_invalid_time_zone_is_skipped_and_does_not_stop_others(
 
     assert send_expiry_reminders() == ReminderRun(sent=1, failed=0)
     assert mail.outbox[0].to == [other_user.email]
-    assert _reminded(failing) is None
+    assert _reminded(failing) == []
 
 
-def test_skips_marking_when_expiry_changes_during_send(
+def test_records_the_reminded_expiry_when_it_changes_during_send(
     owner: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     account = create_account(owner, expires_on=TODAY)
@@ -230,7 +233,17 @@ def test_skips_marking_when_expiry_changes_during_send(
     monkeypatch.setattr(EmailBackend, "send_messages", send)
 
     assert send_expiry_reminders() == ReminderRun(sent=1, failed=0)
-    assert _reminded(account) is None
+    assert _reminded(account) == [TODAY]
+
+
+def test_records_an_email_reminder_of_the_window_kind(owner: User) -> None:
+    account = create_account(owner, expires_on=TODAY)
+
+    send_expiry_reminders()
+
+    reminder = account.expiry_reminders.get()
+    assert reminder.kind == ExpiryReminder.Kind.THIRTY_DAYS
+    assert reminder.channel == ExpiryReminder.Channel.EMAIL
 
 
 def test_command_prints_counts(owner: User) -> None:

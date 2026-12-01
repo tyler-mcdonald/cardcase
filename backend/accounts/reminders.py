@@ -1,24 +1,23 @@
 import logging
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
-from functools import reduce
 from itertools import groupby
-from operator import or_
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db.models import F, Q, QuerySet
+from django.db.models import Exists, OuterRef, QuerySet
 from django.template.loader import render_to_string
 from django.utils import timezone
 
 from users.models import User
 
-from .models import Account
+from .models import Account, ExpiryReminder
 
 logger = logging.getLogger(__name__)
 
+REMINDER_KIND = ExpiryReminder.Kind.THIRTY_DAYS
 REMINDER_WINDOW = timedelta(days=30)
 # In each user's local time zone, not UTC.
 REMINDER_SEND_TIME = time(19, 0)
@@ -90,7 +89,16 @@ def _candidate_accounts() -> QuerySet[Account]:
                 utc_today + REMINDER_WINDOW + MAX_TIME_ZONE_DATE_SHIFT,
             ),
         )
-        .exclude(reminded_expires_on=F("expires_on"))
+        .exclude(
+            Exists(
+                ExpiryReminder.objects.filter(
+                    account=OuterRef("pk"),
+                    expires_on=OuterRef("expires_on"),
+                    kind=REMINDER_KIND,
+                    channel=ExpiryReminder.Channel.EMAIL,
+                )
+            )
+        )
         .select_related("user")
         .order_by("user_id", "expires_on", "name")
     )
@@ -132,8 +140,17 @@ def _reminder_context(accounts: list[Account]) -> dict[str, Any]:
 
 
 def _mark_reminded(accounts: list[Account]) -> None:
-    """Mark the accounts reminded, skipping any whose expiry changed since loading."""
-    unchanged = reduce(
-        or_, (Q(pk=account.pk, expires_on=account.expires_on) for account in accounts)
+    """Record an email reminder for each account's current expiry date."""
+    ExpiryReminder.objects.bulk_create(
+        [
+            ExpiryReminder(
+                account=account,
+                expires_on=account.expires_on,
+                kind=REMINDER_KIND,
+                channel=ExpiryReminder.Channel.EMAIL,
+            )
+            for account in accounts
+            if account.expires_on is not None
+        ],
+        ignore_conflicts=True,
     )
-    Account.objects.filter(unchanged).update(reminded_expires_on=F("expires_on"))
