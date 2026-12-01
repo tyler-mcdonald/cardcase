@@ -21,6 +21,7 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: >-
           curl --fail-with-body --silent --show-error
+          --max-time 180
           --retry 3 --retry-delay 30 --retry-all-errors
           --request POST
           --header "Authorization: Bearer $CRON_SECRET"
