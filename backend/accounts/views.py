@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
+from rest_framework.exceptions import NotAuthenticated
 from rest_framework.generics import get_object_or_404
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import BasePermission
@@ -105,6 +106,8 @@ class UserTransactionViewSet(UserScopedViewSet):
 
 class HasCronSecret(BasePermission):
     """Allows only requests bearing the configured CRON_SECRET; an unset secret rejects all."""
+
+    message = NotAuthenticated.default_detail
 
     def has_permission(self, request: Request, view: APIView) -> bool:
         expected = settings.CRON_SECRET
