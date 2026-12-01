@@ -1,1 +1,1 @@
-Your cardcase accounts are expiring soon
+Some of your accounts expire in {{ window_days }} days

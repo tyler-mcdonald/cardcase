@@ -12,7 +12,7 @@ from django.core.management import call_command
 
 from accounts.models import Account
 from accounts.reminders import ReminderRun, reminder_send_time, send_expiry_reminders
-from tests.accounts.factories import create_account, create_transaction
+from tests.accounts.factories import create_account
 from users.models import User
 
 pytestmark = pytest.mark.django_db
@@ -140,18 +140,27 @@ def test_uses_the_users_local_date_for_the_window(owner: User) -> None:
 
 
 def test_sends_one_email_listing_accounts_soonest_first(owner: User) -> None:
-    later = create_account(owner, name="Delta", expires_on=date(2026, 3, 20))
-    create_transaction(later, amount="1234.50")
+    create_account(owner, name="Delta", expires_on=date(2026, 3, 20))
     create_account(owner, name="Amazon", expires_on=date(2026, 3, 6))
 
     send_expiry_reminders()
 
     assert len(mail.outbox) == 1
-    body = mail.outbox[0].body
-    assert "- Amazon: expires Mar 6, 2026, balance $0.00" in body
-    assert "- Delta: expires Mar 20, 2026, balance $1,234.50" in body
-    assert body.index("Amazon") < body.index("Delta")
-    assert "http://localhost:3000/" in body
+    assert mail.outbox[0].subject == "Some of your accounts expire in 30 days"
+    assert mail.outbox[0].body == (
+        "You have 2 accounts that expire in 30 days!\n"
+        "\n- Amazon"
+        "\n- Delta\n"
+        "\nLog in to view your accounts: http://localhost:3000/\n"
+    )
+
+
+def test_uses_singular_wording_for_one_account(owner: User) -> None:
+    create_account(owner, expires_on=TODAY)
+
+    send_expiry_reminders()
+
+    assert "You have 1 account that expires in 30 days!" in mail.outbox[0].body
 
 
 @pytest.mark.parametrize(

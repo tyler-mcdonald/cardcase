@@ -1,8 +1,8 @@
 import logging
 from dataclasses import dataclass
 from datetime import date, time, timedelta
-from decimal import Decimal
 from itertools import groupby
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from allauth.account.models import EmailAddress
@@ -73,8 +73,7 @@ def _candidate_accounts() -> QuerySet[Account]:
         verified=True, email__iexact=F("user__email")
     ).values("user")
     return (
-        Account.objects.with_balance()
-        .filter(
+        Account.objects.filter(
             user__is_active=True,
             user__is_demo=False,
             user__in=verified_users,
@@ -99,17 +98,7 @@ def _due_accounts(accounts: list[Account], local_today: date) -> list[Account]:
 
 
 def _send_reminder(user: User, accounts: list[Account]) -> None:
-    context = {
-        "accounts": [
-            {
-                "name": account.name,
-                "expires_on": account.expires_on,
-                "balance": _format_usd(account.balance),  # type: ignore[attr-defined]
-            }
-            for account in accounts
-        ],
-        "accounts_url": f"{settings.FRONTEND_URL}/",
-    }
+    context = _reminder_context(accounts)
     send_mail(
         subject=render_to_string(
             "accounts/email/expiry_reminder_subject.txt", context
@@ -120,9 +109,13 @@ def _send_reminder(user: User, accounts: list[Account]) -> None:
     )
 
 
-def _format_usd(amount: Decimal) -> str:
-    sign = "-" if amount < 0 else ""
-    return f"{sign}${abs(amount):,.2f}"
+def _reminder_context(accounts: list[Account]) -> dict[str, Any]:
+    """Template context for a reminder email about the given accounts."""
+    return {
+        "accounts": accounts,
+        "window_days": REMINDER_WINDOW.days,
+        "accounts_url": f"{settings.FRONTEND_URL}/",
+    }
 
 
 def _mark_reminded(accounts: list[Account]) -> None:
