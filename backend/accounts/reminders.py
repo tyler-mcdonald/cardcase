@@ -45,10 +45,10 @@ def send_expiry_reminders() -> ReminderRun:
     sent = failed = 0
     accounts_by_user = groupby(_candidate_accounts(), key=lambda a: a.user)
     for user, accounts in accounts_by_user:
-        due = _due_accounts(user, list(accounts))
-        if not due:
+        accounts_to_remind = _accounts_to_remind_now(user, list(accounts))
+        if not accounts_to_remind:
             continue
-        if _send_reminder_to(user, due):
+        if _send_reminder_to(user, accounts_to_remind):
             sent += 1
         else:
             failed += 1
@@ -80,7 +80,7 @@ def _send_reminder_email(user: User, accounts: list[Account]) -> None:
 
 
 def _candidate_accounts() -> QuerySet[Account]:
-    """Unreminded accounts of eligible users that may be due in any time zone."""
+    """Unreminded accounts of eligible users that may be in the window in any time zone."""
     utc_today = timezone.now().date()
     return (
         Account.objects.filter(
@@ -96,7 +96,7 @@ def _candidate_accounts() -> QuerySet[Account]:
     )
 
 
-def _due_accounts(user: User, accounts: list[Account]) -> list[Account]:
+def _accounts_to_remind_now(user: User, accounts: list[Account]) -> list[Account]:
     """Accounts in the user's local window, or none before their send time."""
     local_now = _local_now(user)
     if local_now is None or local_now.time() < reminder_send_time(user):
