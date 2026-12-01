@@ -1,1 +1,1 @@
-Some of your accounts expire in {{ window_days }} days
+{% if accounts|length == 1 %}One of your accounts expires soon{% else %}Some of your accounts expire soon{% endif %}

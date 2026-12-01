@@ -1,5 +1,5 @@
-{% autoescape off %}{% with count=accounts|length %}You have {{ count }} account{{ count|pluralize }} that expire{{ count|pluralize:"s," }} in {{ window_days }} days!
+{% autoescape off %}{% with count=accounts|length %}You have {{ count }} account{{ count|pluralize }} that expire{{ count|pluralize:"s," }} soon:
 {% for account in accounts %}
-- {{ account.name }}{% endfor %}
+- {{ account.name }} expires on {{ account.expires_on|date:"F j, Y" }}{% endfor %}
 
 Log in to view your accounts: {{ accounts_url }}{% endwith %}{% endautoescape %}

@@ -159,11 +159,11 @@ def test_sends_one_email_listing_accounts_soonest_first(owner: User) -> None:
     send_expiry_reminders()
 
     assert len(mail.outbox) == 1
-    assert mail.outbox[0].subject == "Some of your accounts expire in 30 days"
+    assert mail.outbox[0].subject == "Some of your accounts expire soon"
     assert mail.outbox[0].body == (
-        "You have 2 accounts that expire in 30 days!\n"
-        "\n- Amazon"
-        "\n- Delta\n"
+        "You have 2 accounts that expire soon:\n"
+        "\n- Amazon expires on March 6, 2026"
+        "\n- Delta expires on March 20, 2026\n"
         "\nLog in to view your accounts: http://localhost:3000/\n"
     )
 
@@ -173,7 +173,8 @@ def test_uses_singular_wording_for_one_account(owner: User) -> None:
 
     send_expiry_reminders()
 
-    assert "You have 1 account that expires in 30 days!" in mail.outbox[0].body
+    assert mail.outbox[0].subject == "One of your accounts expires soon"
+    assert "You have 1 account that expires soon:" in mail.outbox[0].body
 
 
 @pytest.mark.parametrize(
