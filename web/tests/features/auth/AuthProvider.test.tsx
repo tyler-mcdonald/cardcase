@@ -1,11 +1,24 @@
 import type { ReactNode } from "react";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/features/auth/AuthProvider";
 import { useAuth } from "@/features/auth/use-auth";
-import { useLogout, useStartDemo } from "@/features/auth/queries";
-import { getSession, logout, startDemo, updateMe } from "@/features/auth/api";
+import {
+  sessionQuery,
+  useConfirmLoginCode,
+  useLogout,
+  useStartDemo,
+} from "@/features/auth/queries";
+import type { User } from "@/features/auth/types";
+import {
+  confirmLoginCode,
+  getSession,
+  logout,
+  startDemo,
+  updateMe,
+  type MeUpdate,
+} from "@/features/auth/api";
 import {
   SESSION_CHANNEL_NAME,
   USER_CHANGED_MESSAGE,
@@ -23,6 +36,7 @@ const mockedGetSession = vi.mocked(getSession);
 const mockedLogout = vi.mocked(logout);
 const mockedStartDemo = vi.mocked(startDemo);
 const mockedUpdateMe = vi.mocked(updateMe);
+const mockedConfirmLoginCode = vi.mocked(confirmLoginCode);
 
 function Wrapper({ children }: { children: ReactNode }) {
   return (
@@ -235,6 +249,48 @@ describe("AuthProvider", () => {
 
       await waitFor(() => expect(result.current.user).toBeTruthy());
       expect(mockedUpdateMe).not.toHaveBeenCalled();
+    });
+
+    it("keeps a sync for the previous user out of the next user's session", async () => {
+      const nextUser = makeUser({
+        id: "2",
+        email: "next@example.com",
+        time_zone: BROWSER_TIME_ZONE,
+      });
+      mockedGetSession.mockResolvedValueOnce(
+        sessionResponse(makeUser({ time_zone: null })),
+      );
+      mockedConfirmLoginCode.mockResolvedValueOnce(sessionResponse(nextUser));
+      let resolveUpdate: (update: MeUpdate) => void = () => {};
+      mockedUpdateMe.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveUpdate = resolve;
+        }),
+      );
+
+      const { result } = renderHook(
+        () => ({
+          auth: useAuth(),
+          confirm: useConfirmLoginCode(),
+          queryClient: useQueryClient(),
+        }),
+        { wrapper: Wrapper },
+      );
+
+      await waitFor(() => expect(mockedUpdateMe).toHaveBeenCalledOnce());
+      result.current.confirm.mutate("123456");
+      await waitFor(() =>
+        expect(result.current.auth.user?.email).toBe("next@example.com"),
+      );
+      await act(async () => {
+        resolveUpdate({ time_zone: "Asia/Tokyo" });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(
+        result.current.queryClient.getQueryData<User>(sessionQuery().queryKey)
+          ?.time_zone,
+      ).toBe(BROWSER_TIME_ZONE);
     });
 
     it("sends nothing when no user is signed in", async () => {
