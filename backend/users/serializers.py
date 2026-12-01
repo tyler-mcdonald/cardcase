@@ -5,7 +5,7 @@ from rest_framework import serializers
 from .models import User
 
 
-class MeSerializer(serializers.ModelSerializer[User]):
+class UserSerializer(serializers.ModelSerializer[User]):
     class Meta:
         model = User
         fields: ClassVar[list[str]] = ["time_zone"]
