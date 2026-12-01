@@ -12,7 +12,11 @@ import { confirmLoginCode, deleteMe, logout } from "@/features/auth/api";
 import { announceUserChange } from "@/features/auth/session-channel";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { TestProviders } from "@tests/TestProviders";
-import { sessionResponse, TEST_USER } from "@tests/features/auth/fixtures";
+import {
+  makeUser,
+  sessionResponse,
+  TEST_USER,
+} from "@tests/features/auth/fixtures";
 
 vi.mock("@/features/auth/api");
 vi.mock("@/features/auth/session-channel");
@@ -68,7 +72,7 @@ describe("auth queries", () => {
   });
 
   it("clears cached accounts when login confirm succeeds", async () => {
-    const user = { id: "2", email: "b@example.com", is_demo: false };
+    const user = makeUser({ email: "b@example.com" });
     mockedConfirmLoginCode.mockResolvedValueOnce(sessionResponse(user));
     const { result } = renderWithQueryClient(useConfirmLoginCode);
     result.current.queryClient.setQueryData(CACHED_ACCOUNTS_KEY, [
@@ -111,7 +115,7 @@ describe("auth queries", () => {
   });
 
   it("does not announce a user change when the session user stays the same", async () => {
-    const user = { id: "2", email: "b@example.com", is_demo: false };
+    const user = makeUser({ email: "b@example.com" });
     mockedConfirmLoginCode.mockResolvedValueOnce(sessionResponse(user));
     const { result } = renderWithQueryClient(useConfirmLoginCode);
     result.current.queryClient.setQueryData(SESSION_KEY, user);

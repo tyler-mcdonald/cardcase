@@ -18,7 +18,7 @@ import type { Paginated } from "@/lib/api/types";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { makePage } from "@tests/lib/api/factories";
 import { renderWithProviders } from "@tests/render";
-import { sessionResponse } from "@tests/features/auth/fixtures";
+import { makeUser, sessionResponse } from "@tests/features/auth/fixtures";
 
 vi.mock("@/features/auth/api");
 vi.mock("@/features/accounts/api");
@@ -29,8 +29,8 @@ const mockedConfirmLoginCode = vi.mocked(confirmLoginCode);
 const mockedLogout = vi.mocked(logout);
 const mockedListAccounts = vi.mocked(listAccounts);
 
-const USER_A = { id: "1", email: "a@example.com", is_demo: false };
-const USER_B = { id: "2", email: "b@example.com", is_demo: false };
+const USER_A = makeUser({ email: "a@example.com" });
+const USER_B = makeUser({ email: "b@example.com" });
 
 async function signInAs(email: string) {
   fireEvent.change(await screen.findByLabelText("Email"), {

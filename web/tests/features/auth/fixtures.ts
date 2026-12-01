@@ -4,11 +4,19 @@ import type { SessionData } from "@/features/auth/api";
 import type { User } from "@/features/auth/types";
 import type { ApiResponse } from "@/lib/api/types";
 
-export const TEST_USER: User = {
-  id: "1",
-  email: "test@example.com",
-  is_demo: false,
-};
+let nextUserId = 1;
+
+/** A test user with a fresh id on each call, unless one is overridden. */
+export function makeUser(overrides: Partial<User> = {}): User {
+  return {
+    id: String(nextUserId++),
+    email: "test@example.com",
+    is_demo: false,
+    ...overrides,
+  };
+}
+
+export const TEST_USER = makeUser();
 
 export function mockSignedInUser(user: User = TEST_USER) {
   vi.mocked(useAuth).mockReturnValue({ user });
