@@ -1,12 +1,26 @@
 from typing import Any
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.test import Client
 
 from tests.client import ApiResponse, api, get_session
-from users.models import User
+from users.models import User, validate_time_zone
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.mark.parametrize("time_zone", ["America/Chicago", "Europe/London", "UTC"])
+def test_validate_time_zone_accepts_iana_names(time_zone: str) -> None:
+    validate_time_zone(time_zone)
+
+
+@pytest.mark.parametrize(
+    "time_zone", ["Not/AZone", "", "america/chicago", "CST", "Local", "localtime"]
+)
+def test_validate_time_zone_rejects_non_iana_names(time_zone: str) -> None:
+    with pytest.raises(ValidationError):
+        validate_time_zone(time_zone)
 
 
 def _patch_me(client: Client, data: dict[str, Any]) -> ApiResponse:
