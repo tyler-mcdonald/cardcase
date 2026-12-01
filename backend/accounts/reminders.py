@@ -48,17 +48,17 @@ def send_expiry_reminders() -> ReminderRun:
         due = _due_accounts(user, list(accounts))
         if not due:
             continue
-        if _remind_user(user, due):
+        if _send_reminder_to(user, due):
             sent += 1
         else:
             failed += 1
     return ReminderRun(sent=sent, failed=failed)
 
 
-def _remind_user(user: User, accounts: list[Account]) -> bool:
+def _send_reminder_to(user: User, accounts: list[Account]) -> bool:
     """Send the reminder and mark the accounts reminded; False if sending failed."""
     try:
-        _send_reminder(user, accounts)
+        _send_reminder_email(user, accounts)
     except Exception:
         logger.exception("Failed to send expiry reminder to user %s", user.pk)
         return False
@@ -106,7 +106,8 @@ def _local_now(user: User) -> datetime | None:
         return None
 
 
-def _send_reminder(user: User, accounts: list[Account]) -> None:
+def _send_reminder_email(user: User, accounts: list[Account]) -> None:
+    """Email the user a reminder listing the accounts."""
     context = _reminder_context(accounts)
     send_mail(
         subject=render_to_string(
