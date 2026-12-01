@@ -194,7 +194,7 @@ def test_failed_send_is_counted_and_does_not_stop_others(
     assert _reminded(failing) is None
 
 
-def test_invalid_time_zone_is_counted_and_does_not_stop_others(
+def test_invalid_time_zone_is_skipped_and_does_not_stop_others(
     owner: User, other_user: User
 ) -> None:
     _verify(other_user)
@@ -202,7 +202,7 @@ def test_invalid_time_zone_is_counted_and_does_not_stop_others(
     failing = create_account(owner, expires_on=TODAY)
     create_account(other_user, expires_on=TODAY)
 
-    assert send_expiry_reminders() == ReminderRun(sent=1, failed=1)
+    assert send_expiry_reminders() == ReminderRun(sent=1, failed=0)
     assert mail.outbox[0].to == [other_user.email]
     assert _reminded(failing) is None
 

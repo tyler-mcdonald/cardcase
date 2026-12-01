@@ -1,9 +1,9 @@
 import logging
 from dataclasses import dataclass
-from datetime import date, time, timedelta
+from datetime import datetime, time, timedelta
 from itertools import groupby
 from typing import Any
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from allauth.account.models import EmailAddress
 from django.conf import settings
@@ -42,27 +42,26 @@ def reminder_send_time(user: User) -> time:
 def send_expiry_reminders() -> ReminderRun:
     """Email each eligible user about their accounts expiring soon."""
     sent = failed = 0
-    for user, accounts in groupby(_candidate_accounts(), key=lambda a: a.user):
-        outcome = _remind_user(user, list(accounts))
-        sent += outcome is True
-        failed += outcome is False
+    accounts_by_user = groupby(_candidate_accounts(), key=lambda a: a.user)
+    for user, accounts in accounts_by_user:
+        due = _due_accounts(user, list(accounts))
+        if not due:
+            continue
+        if _remind_user(user, due):
+            sent += 1
+        else:
+            failed += 1
     return ReminderRun(sent=sent, failed=failed)
 
 
-def _remind_user(user: User, accounts: list[Account]) -> bool | None:
-    """Send the user's due reminder; True if sent, False if failed, None if not due."""
+def _remind_user(user: User, accounts: list[Account]) -> bool:
+    """Send the reminder and mark the accounts reminded; False if sending failed."""
     try:
-        local_now = timezone.now().astimezone(ZoneInfo(user.time_zone or "UTC"))
-        if local_now.time() < reminder_send_time(user):
-            return None
-        due = _due_accounts(accounts, local_now.date())
-        if not due:
-            return None
-        _send_reminder(user, due)
+        _send_reminder(user, accounts)
     except Exception:
         logger.exception("Failed to send expiry reminder to user %s", user.pk)
         return False
-    _mark_reminded(due)
+    _mark_reminded(accounts)
     return True
 
 
@@ -88,13 +87,27 @@ def _candidate_accounts() -> QuerySet[Account]:
     )
 
 
-def _due_accounts(accounts: list[Account], local_today: date) -> list[Account]:
+def _due_accounts(user: User, accounts: list[Account]) -> list[Account]:
+    """Accounts in the user's local window, or none before their send time."""
+    local_now = _local_now(user)
+    if local_now is None or local_now.time() < reminder_send_time(user):
+        return []
+    local_today = local_now.date()
     return [
         account
         for account in accounts
         if account.expires_on is not None
         and local_today <= account.expires_on <= local_today + REMINDER_WINDOW
     ]
+
+
+def _local_now(user: User) -> datetime | None:
+    """Current time in the user's time zone, or None if it's invalid."""
+    try:
+        return timezone.now().astimezone(ZoneInfo(user.time_zone or "UTC"))
+    except (ValueError, ZoneInfoNotFoundError):
+        logger.exception("Invalid time zone for user %s", user.pk)
+        return None
 
 
 def _send_reminder(user: User, accounts: list[Account]) -> None:
