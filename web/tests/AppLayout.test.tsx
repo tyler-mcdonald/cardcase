@@ -13,7 +13,8 @@ import { renderWithProviders } from "@tests/render";
 vi.mock("@/features/auth/use-auth", () => ({
   useAuth: vi.fn(),
 }));
-vi.mock("@/features/auth/queries", () => ({
+vi.mock("@/features/auth/queries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/auth/queries")>()),
   useLogout: vi.fn(),
 }));
 vi.mock("@/features/auth/DemoWelcomeModal", () => ({
