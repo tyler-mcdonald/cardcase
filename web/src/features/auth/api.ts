@@ -62,6 +62,12 @@ export function startDemo() {
   return request<null>("POST", demo.path("start")());
 }
 
+export type MeUpdate = Pick<User, "time_zone">;
+
+export function updateMe(update: MeUpdate) {
+  return request<MeUpdate>("PATCH", me(), { body: JSON.stringify(update) });
+}
+
 export function deleteMe() {
   return request<null>("DELETE", me());
 }

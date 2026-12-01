@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { requestLoginCode, logout } from "@/features/auth/api";
+import { requestLoginCode, logout, updateMe } from "@/features/auth/api";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,5 +40,22 @@ describe("logout", () => {
     stubFetchResponse(401, body);
 
     await expect(logout()).resolves.toEqual(body);
+  });
+});
+
+describe("updateMe", () => {
+  it("patches the user's time zone", async () => {
+    stubFetchResponse(200, { time_zone: "America/Chicago" });
+
+    await expect(updateMe({ time_zone: "America/Chicago" })).resolves.toEqual({
+      time_zone: "America/Chicago",
+    });
+
+    const [url, init] = vi.mocked(fetch).mock.calls[0];
+    expect(String(url)).toMatch(/\/v1\/me$/);
+    expect(init).toMatchObject({
+      method: "PATCH",
+      body: JSON.stringify({ time_zone: "America/Chicago" }),
+    });
   });
 });
