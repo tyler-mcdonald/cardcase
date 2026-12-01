@@ -66,6 +66,19 @@ def _send_reminder_to(user: User, accounts: list[Account]) -> bool:
     return True
 
 
+def _send_reminder_email(user: User, accounts: list[Account]) -> None:
+    """Email the user a reminder listing the accounts."""
+    context = _reminder_context(accounts)
+    send_mail(
+        subject=render_to_string(
+            "accounts/email/expiry_reminder_subject.txt", context
+        ).strip(),
+        message=render_to_string("accounts/email/expiry_reminder_message.txt", context),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[user.email],
+    )
+
+
 def _candidate_accounts() -> QuerySet[Account]:
     """Unreminded accounts of eligible users that may be due in any time zone."""
     utc_today = timezone.now().date()
@@ -104,19 +117,6 @@ def _local_now(user: User) -> datetime | None:
     except (ValueError, ZoneInfoNotFoundError):
         logger.exception("Invalid time zone for user %s", user.pk)
         return None
-
-
-def _send_reminder_email(user: User, accounts: list[Account]) -> None:
-    """Email the user a reminder listing the accounts."""
-    context = _reminder_context(accounts)
-    send_mail(
-        subject=render_to_string(
-            "accounts/email/expiry_reminder_subject.txt", context
-        ).strip(),
-        message=render_to_string("accounts/email/expiry_reminder_message.txt", context),
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
-    )
 
 
 def _reminder_context(accounts: list[Account]) -> dict[str, Any]:
