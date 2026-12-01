@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api/errors";
 import type { User } from "@/features/auth/types";
 import { useAuth } from "@/features/auth/use-auth";
 import { renderWithProviders } from "@tests/render";
+import { makeUser } from "@tests/features/auth/fixtures";
 
 vi.mock("@/features/auth/use-auth");
 vi.mock("@/features/auth/queries");
@@ -27,7 +28,7 @@ beforeEach(() => {
     mutate: logout,
     isPending: false,
   } as unknown as ReturnType<typeof useLogout>);
-  signInAs({ id: "2", email: "demo-2@demo.invalid", is_demo: true });
+  signInAs(makeUser({ id: "2", email: "demo-2@demo.invalid", is_demo: true }));
 });
 
 describe("DemoWelcomeModal", () => {
@@ -39,7 +40,7 @@ describe("DemoWelcomeModal", () => {
   });
 
   it("does not show for a real user", () => {
-    signInAs({ id: "1", email: "me@example.com", is_demo: false });
+    signInAs(makeUser({ id: "1", email: "me@example.com" }));
 
     renderWithProviders(<DemoWelcomeModal />);
 
@@ -58,7 +59,9 @@ describe("DemoWelcomeModal", () => {
     renderWithProviders(<DemoWelcomeModal />);
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    signInAs({ id: "3", email: "demo-3@demo.invalid", is_demo: true });
+    signInAs(
+      makeUser({ id: "3", email: "demo-3@demo.invalid", is_demo: true }),
+    );
     renderWithProviders(<DemoWelcomeModal />);
     await screen.findByRole("dialog", { name: TITLE });
   });
