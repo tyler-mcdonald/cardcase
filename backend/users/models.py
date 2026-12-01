@@ -22,7 +22,7 @@ def validate_time_zone(value: str) -> None:
 
 class UserQuerySet(models.QuerySet["User"]):
     def emailable(self) -> Self:
-        """Active, non-demo users whose email address is verified."""
+        """Active, verified, non-demo users."""
         return self.filter(
             is_active=True,
             is_demo=False,
