@@ -4,3 +4,5 @@ export type User = {
   is_demo: boolean;
   time_zone: string | null;
 };
+
+export type MeUpdate = Pick<User, "time_zone">;

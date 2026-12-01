@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import {
   hashKey,
   queryOptions,
@@ -15,11 +16,10 @@ import {
   startDemo,
   deleteMe,
   updateMe,
-  type MeUpdate,
   type SessionData,
 } from "./api";
 import { announceUserChange } from "./session-channel";
-import type { User } from "./types";
+import type { MeUpdate, User } from "./types";
 
 const SESSION_QUERY_KEY = ["session"] as const;
 
@@ -104,6 +104,24 @@ export function useUpdateMe() {
         user?.id === userId ? { ...user, ...saved } : user,
       ),
   });
+}
+
+export function browserTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** Stores the browser's time zone on the user when it differs from theirs. */
+export function useSyncTimeZone(user: User | null | undefined) {
+  const { mutate } = useUpdateMe();
+  const storedTimeZone = user?.time_zone;
+  const userId = user?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    const timeZone = browserTimeZone();
+    if (timeZone !== storedTimeZone)
+      mutate({ userId, update: { time_zone: timeZone } });
+  }, [userId, storedTimeZone, mutate]);
 }
 
 export function useDeleteUserAccount() {

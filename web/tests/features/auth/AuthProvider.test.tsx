@@ -10,14 +10,13 @@ import {
   useLogout,
   useStartDemo,
 } from "@/features/auth/queries";
-import type { User } from "@/features/auth/types";
+import type { MeUpdate, User } from "@/features/auth/types";
 import {
   confirmLoginCode,
   getSession,
   logout,
   startDemo,
   updateMe,
-  type MeUpdate,
 } from "@/features/auth/api";
 import {
   SESSION_CHANNEL_NAME,
