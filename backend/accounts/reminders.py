@@ -19,7 +19,10 @@ from .models import Account
 logger = logging.getLogger(__name__)
 
 REMINDER_WINDOW = timedelta(days=30)
+# In each user's local time zone, not UTC.
 REMINDER_SEND_TIME = time(19, 0)
+# A user's local date is at most a day either side of the UTC date, so the query
+# widens its window by this much and each user's exact window is applied later.
 MAX_TIME_ZONE_DATE_SHIFT = timedelta(days=1)
 
 
