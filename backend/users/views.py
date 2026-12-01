@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from users.models import User
-from users.serializers import MeSerializer
+from users.serializers import UserSerializer
 
 
 class RequestLoginOrSignupCodeView(RequestLoginCodeView):  # type: ignore[misc]
@@ -59,7 +59,7 @@ def _create_unverified_user(request: HttpRequest, email: str) -> User:
 class MeView(APIView):
     def patch(self, request: Request) -> Response:
         user = cast(User, request.user)
-        serializer = MeSerializer(user, data=request.data, partial=True)
+        serializer = UserSerializer(user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)

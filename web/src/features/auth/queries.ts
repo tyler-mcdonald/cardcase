@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import {
   hashKey,
   queryOptions,
@@ -19,7 +18,7 @@ import {
   type SessionData,
 } from "./api";
 import { announceUserChange } from "./session-channel";
-import type { MeUpdate, User } from "./types";
+import type { UserUpdate, User } from "./types";
 
 const SESSION_QUERY_KEY = ["session"] as const;
 
@@ -94,34 +93,21 @@ async function startDemoSession() {
   return getSession();
 }
 
+type UserUpdateVariables = { userId: User["id"]; update: UserUpdate };
+
 export function useUpdateMe() {
   const queryClient = useQueryClient();
+
+  function applyUserUpdate(saved: UserUpdate, { userId }: UserUpdateVariables) {
+    queryClient.setQueryData<User | null>(SESSION_QUERY_KEY, (user) =>
+      user?.id === userId ? { ...user, ...saved } : user,
+    );
+  }
+
   return useMutation({
-    mutationFn: ({ update }: { userId: User["id"]; update: MeUpdate }) =>
-      updateMe(update),
-    onSuccess: (saved, { userId }) =>
-      queryClient.setQueryData<User | null>(SESSION_QUERY_KEY, (user) =>
-        user?.id === userId ? { ...user, ...saved } : user,
-      ),
+    mutationFn: ({ update }: UserUpdateVariables) => updateMe(update),
+    onSuccess: applyUserUpdate,
   });
-}
-
-export function browserTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
-
-/** Stores the browser's time zone on the user when it differs from theirs. */
-export function useSyncTimeZone(user: User | null | undefined) {
-  const { mutate } = useUpdateMe();
-  const storedTimeZone = user?.time_zone;
-  const userId = user?.id;
-
-  useEffect(() => {
-    if (!userId) return;
-    const timeZone = browserTimeZone();
-    if (timeZone !== storedTimeZone)
-      mutate({ userId, update: { time_zone: timeZone } });
-  }, [userId, storedTimeZone, mutate]);
 }
 
 export function useDeleteUserAccount() {

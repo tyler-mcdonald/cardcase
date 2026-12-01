@@ -10,7 +10,7 @@ import {
   useLogout,
   useStartDemo,
 } from "@/features/auth/queries";
-import type { MeUpdate, User } from "@/features/auth/types";
+import type { UserUpdate, User } from "@/features/auth/types";
 import {
   confirmLoginCode,
   getSession,
@@ -139,9 +139,7 @@ describe("AuthProvider", () => {
     mockedGetSession
       .mockResolvedValueOnce(sessionResponse(null))
       .mockResolvedValueOnce(
-        sessionResponse(
-          makeUser({ id: "2", email: "demo@example.com", is_demo: true }),
-        ),
+        sessionResponse(makeUser({ email: "demo@example.com", is_demo: true })),
       );
     mockedStartDemo.mockResolvedValueOnce(null);
 
@@ -252,7 +250,6 @@ describe("AuthProvider", () => {
 
     it("keeps a sync for the previous user out of the next user's session", async () => {
       const nextUser = makeUser({
-        id: "2",
         email: "next@example.com",
         time_zone: BROWSER_TIME_ZONE,
       });
@@ -260,7 +257,7 @@ describe("AuthProvider", () => {
         sessionResponse(makeUser({ time_zone: null })),
       );
       mockedConfirmLoginCode.mockResolvedValueOnce(sessionResponse(nextUser));
-      let resolveUpdate: (update: MeUpdate) => void = () => {};
+      let resolveUpdate: (update: UserUpdate) => void = () => {};
       mockedUpdateMe.mockReturnValueOnce(
         new Promise((resolve) => {
           resolveUpdate = resolve;

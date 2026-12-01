@@ -1,7 +1,7 @@
 import uuid
 import zoneinfo
 from functools import cache
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Self
 
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.contrib.auth.models import PermissionsMixin
@@ -20,7 +20,21 @@ def validate_time_zone(value: str) -> None:
         raise ValidationError(f"{value!r} is not a valid IANA time zone name.")
 
 
-class UserManager(BaseUserManager["User"]):
+class UserQuerySet(models.QuerySet["User"]):
+    def emailable(self) -> Self:
+        """Active, verified, non-demo users."""
+        return self.filter(
+            is_active=True,
+            is_demo=False,
+            emailaddress__verified=True,
+            emailaddress__email__iexact=models.F("email"),
+        ).distinct()
+
+
+_UserManagerBase = BaseUserManager.from_queryset(UserQuerySet)
+
+
+class UserManager(_UserManagerBase["User"]):
     use_in_migrations = True
 
     def _create_user(

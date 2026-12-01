@@ -14,12 +14,8 @@ const mockedGetSession = vi.mocked(getSession);
 const mockedLogout = vi.mocked(logout);
 const mockedStartDemo = vi.mocked(startDemo);
 
-const realUser = makeUser({ id: "1", email: "me@example.com" });
-const demoUser = makeUser({
-  id: "2",
-  email: "demo-2@demo.invalid",
-  is_demo: true,
-});
+const realUser = makeUser({ email: "me@example.com" });
+const demoUser = makeUser({ email: "demo-2@demo.invalid", is_demo: true });
 
 function renderDemoEntry() {
   return renderWithProviders(

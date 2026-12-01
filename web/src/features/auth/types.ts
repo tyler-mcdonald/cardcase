@@ -5,4 +5,4 @@ export type User = {
   time_zone: string | null;
 };
 
-export type MeUpdate = Pick<User, "time_zone">;
+export type UserUpdate = Pick<User, "time_zone">;

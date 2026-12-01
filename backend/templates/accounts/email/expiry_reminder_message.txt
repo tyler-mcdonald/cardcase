@@ -1,5 +1,5 @@
-{% autoescape off %}These accounts expire within the next 30 days:
+{% autoescape off %}{% with count=accounts|length %}You have {{ count }} account{{ count|pluralize }} that expire{{ count|pluralize:"s," }} soon:
 {% for account in accounts %}
-- {{ account.name }}: expires {{ account.expires_on|date:"M j, Y" }}, balance {{ account.balance }}{% endfor %}
+- {{ account.name }} expires on {{ account.expires_on|date:"F j, Y" }}{% endfor %}
 
-View your accounts: {{ accounts_url }}{% endautoescape %}
+Log in to view your accounts: {{ accounts_url }}{% endwith %}{% endautoescape %}

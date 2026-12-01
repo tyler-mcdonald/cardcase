@@ -2,15 +2,17 @@ import { vi } from "vitest";
 import { useAuth } from "@/features/auth/use-auth";
 import type { SessionData } from "@/features/auth/api";
 import type { User } from "@/features/auth/types";
-import { browserTimeZone } from "@/features/auth/queries";
 import type { ApiResponse } from "@/lib/api/types";
 
+let nextUserId = 1;
+
+/** A test user with a fresh id on each call, unless one is overridden. */
 export function makeUser(overrides: Partial<User> = {}): User {
   return {
-    id: "1",
+    id: String(nextUserId++),
     email: "test@example.com",
     is_demo: false,
-    time_zone: browserTimeZone(),
+    time_zone: "UTC",
     ...overrides,
   };
 }
