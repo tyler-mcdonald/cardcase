@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db.models import F, Q, QuerySet
+from django.db.models import F, QuerySet
 from django.template.loader import render_to_string
 from django.utils import timezone
 
@@ -38,21 +38,27 @@ def send_expiry_reminders() -> ReminderRun:
     """Email each eligible user about their accounts expiring soon."""
     sent = failed = 0
     for user, accounts in groupby(_candidate_accounts(), key=lambda a: a.user):
-        local_now = timezone.now().astimezone(ZoneInfo(user.time_zone or "UTC"))
-        if local_now.time() < reminder_send_time(user):
-            continue
-        due = _due_accounts(list(accounts), local_now.date())
-        if not due:
-            continue
-        try:
-            _send_reminder(user, due)
-        except Exception:
-            logger.exception("Failed to send expiry reminder to user %s", user.pk)
-            failed += 1
-            continue
-        _mark_reminded(due)
-        sent += 1
+        outcome = _remind_user(user, list(accounts))
+        sent += outcome is True
+        failed += outcome is False
     return ReminderRun(sent=sent, failed=failed)
+
+
+def _remind_user(user: User, accounts: list[Account]) -> bool | None:
+    """Send the user's due reminder; True if sent, False if failed, None if not due."""
+    local_now = timezone.now().astimezone(ZoneInfo(user.time_zone or "UTC"))
+    if local_now.time() < reminder_send_time(user):
+        return None
+    due = _due_accounts(accounts, local_now.date())
+    if not due:
+        return None
+    try:
+        _send_reminder(user, due)
+    except Exception:
+        logger.exception("Failed to send expiry reminder to user %s", user.pk)
+        return False
+    _mark_reminded(due)
+    return True
 
 
 def _candidate_accounts() -> QuerySet[Account]:
@@ -72,10 +78,7 @@ def _candidate_accounts() -> QuerySet[Account]:
                 utc_today + REMINDER_WINDOW + MAX_TIME_ZONE_DATE_SHIFT,
             ),
         )
-        .filter(
-            Q(reminded_expires_on__isnull=True)
-            | ~Q(reminded_expires_on=F("expires_on"))
-        )
+        .exclude(reminded_expires_on=F("expires_on"))
         .select_related("user")
         .order_by("user_id", "expires_on", "name")
     )
