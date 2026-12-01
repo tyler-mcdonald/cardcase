@@ -1,13 +1,11 @@
 from functools import partial
 
-from tests.client import scoped
+from tests.client import api
 
-_client = scoped("/v1")
-
-get = _client.get
-post = _client.post
-patch = _client.patch
-delete = _client.delete
+get = api.get
+post = api.post
+patch = api.patch
+delete = api.delete
 
 post_account = partial(
     post,

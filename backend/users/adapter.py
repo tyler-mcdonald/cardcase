@@ -57,5 +57,6 @@ class AccountAdapter(DefaultAccountAdapter):  # type: ignore[misc]
 class HeadlessAdapter(DefaultHeadlessAdapter):  # type: ignore[misc]
     def serialize_user(self, user: AbstractBaseUser) -> dict[str, Any]:
         data: dict[str, Any] = super().serialize_user(user)
-        is_demo = isinstance(user, User) and user.is_demo
-        return {**data, "is_demo": is_demo}
+        if not isinstance(user, User):
+            return {**data, "is_demo": False, "time_zone": None}
+        return {**data, "is_demo": user.is_demo, "time_zone": user.time_zone}

@@ -12,6 +12,7 @@ export function makeUser(overrides: Partial<User> = {}): User {
     id: String(nextUserId++),
     email: "test@example.com",
     is_demo: false,
+    time_zone: "UTC",
     ...overrides,
   };
 }
