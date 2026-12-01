@@ -72,7 +72,7 @@ describe("auth queries", () => {
   });
 
   it("clears cached accounts when login confirm succeeds", async () => {
-    const user = makeUser({ id: "2", email: "b@example.com" });
+    const user = makeUser({ email: "b@example.com" });
     mockedConfirmLoginCode.mockResolvedValueOnce(sessionResponse(user));
     const { result } = renderWithQueryClient(useConfirmLoginCode);
     result.current.queryClient.setQueryData(CACHED_ACCOUNTS_KEY, [
@@ -115,7 +115,7 @@ describe("auth queries", () => {
   });
 
   it("does not announce a user change when the session user stays the same", async () => {
-    const user = makeUser({ id: "2", email: "b@example.com" });
+    const user = makeUser({ email: "b@example.com" });
     mockedConfirmLoginCode.mockResolvedValueOnce(sessionResponse(user));
     const { result } = renderWithQueryClient(useConfirmLoginCode);
     result.current.queryClient.setQueryData(SESSION_KEY, user);

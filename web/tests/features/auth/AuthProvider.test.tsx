@@ -125,9 +125,7 @@ describe("AuthProvider", () => {
     mockedGetSession
       .mockResolvedValueOnce(sessionResponse(null))
       .mockResolvedValueOnce(
-        sessionResponse(
-          makeUser({ id: "2", email: "demo@example.com", is_demo: true }),
-        ),
+        sessionResponse(makeUser({ email: "demo@example.com", is_demo: true })),
       );
     mockedStartDemo.mockResolvedValueOnce(null);
 
