@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import { useAuth } from "@/features/auth/use-auth";
 import type { SessionData } from "@/features/auth/api";
 import type { User } from "@/features/auth/types";
-import { browserTimeZone } from "@/features/auth/use-sync-time-zone";
+import { browserTimeZone } from "@/features/auth/queries";
 import type { ApiResponse } from "@/lib/api/types";
 
 export function makeUser(overrides: Partial<User> = {}): User {

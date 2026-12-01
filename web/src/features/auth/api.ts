@@ -2,7 +2,7 @@ import { request } from "@/lib/api/client";
 import { demo, endpoint, me } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/errors";
 import type { ApiResponse } from "@/lib/api/types";
-import type { User } from "./types";
+import type { MeUpdate, User } from "./types";
 
 const auth = endpoint("/_allauth/browser/v1").path("auth");
 const session = auth.path("session");
@@ -61,8 +61,6 @@ export function logout() {
 export function startDemo() {
   return request<null>("POST", demo.path("start")());
 }
-
-export type MeUpdate = Pick<User, "time_zone">;
 
 export function updateMe(update: MeUpdate) {
   return request<MeUpdate>("PATCH", me(), { body: JSON.stringify(update) });
