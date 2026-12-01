@@ -9,8 +9,9 @@ on:
 jobs:
   sync-conflicting-prs:
     permissions:
-      contents: read
-      pull-requests: read
+      contents: write
+      pull-requests: write
+      id-token: write
     uses: tyler-mcdonald/agent-workflows/.github/workflows/sync-conflicting-prs.yml@main
     with:
       agent_instructions_repo: tyler-mcdonald/dotfiles
