@@ -17,7 +17,6 @@ from .models import Account, ExpiryReminder
 
 logger = logging.getLogger(__name__)
 
-REMINDER_KIND = ExpiryReminder.Kind.THIRTY_DAYS
 REMINDER_WINDOW = timedelta(days=30)
 # In each user's local time zone, not UTC.
 REMINDER_SEND_TIME = time(19, 0)
@@ -94,7 +93,6 @@ def _candidate_accounts() -> QuerySet[Account]:
                 ExpiryReminder.objects.filter(
                     account=OuterRef("pk"),
                     expires_on=OuterRef("expires_on"),
-                    kind=REMINDER_KIND,
                     channel=ExpiryReminder.Channel.EMAIL,
                 )
             )
@@ -146,7 +144,6 @@ def _mark_reminded(accounts: list[Account]) -> None:
             ExpiryReminder(
                 account=account,
                 expires_on=account.expires_on,
-                kind=REMINDER_KIND,
                 channel=ExpiryReminder.Channel.EMAIL,
             )
             for account in accounts

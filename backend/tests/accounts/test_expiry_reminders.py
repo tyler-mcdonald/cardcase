@@ -236,13 +236,12 @@ def test_records_the_reminded_expiry_when_it_changes_during_send(
     assert _reminded(account) == [TODAY]
 
 
-def test_records_an_email_reminder_of_the_window_kind(owner: User) -> None:
+def test_records_an_email_reminder(owner: User) -> None:
     account = create_account(owner, expires_on=TODAY)
 
     send_expiry_reminders()
 
     reminder = account.expiry_reminders.get()
-    assert reminder.kind == ExpiryReminder.Kind.THIRTY_DAYS
     assert reminder.channel == ExpiryReminder.Channel.EMAIL
 
 

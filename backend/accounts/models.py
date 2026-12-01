@@ -92,9 +92,6 @@ class Account(models.Model):
 class ExpiryReminder(models.Model):
     """A reminder sent about an account's expiry date."""
 
-    class Kind(models.TextChoices):
-        THIRTY_DAYS = "30_days", "30 days before"
-
     class Channel(models.TextChoices):
         EMAIL = "email", "Email"
 
@@ -103,20 +100,19 @@ class ExpiryReminder(models.Model):
         Account, on_delete=models.CASCADE, related_name="expiry_reminders"
     )
     expires_on = models.DateField()
-    kind = models.CharField(max_length=20, choices=Kind.choices)
     channel = models.CharField(max_length=20, choices=Channel.choices)
     sent_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints: ClassVar[list[models.BaseConstraint]] = [
             models.UniqueConstraint(
-                fields=["account", "expires_on", "kind", "channel"],
+                fields=["account", "expires_on", "channel"],
                 name="unique_expiry_reminder",
             )
         ]
 
     def __str__(self) -> str:
-        return f"{self.get_kind_display()} {self.channel} reminder for {self.account}"
+        return f"{self.channel} reminder for {self.account}"
 
 
 class Transaction(models.Model):

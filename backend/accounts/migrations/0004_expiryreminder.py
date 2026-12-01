@@ -17,13 +17,12 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
                 ('expires_on', models.DateField()),
-                ('kind', models.CharField(choices=[('30_days', '30 days before')], max_length=20)),
                 ('channel', models.CharField(choices=[('email', 'Email')], max_length=20)),
                 ('sent_at', models.DateTimeField(auto_now_add=True)),
                 ('account', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='expiry_reminders', to='accounts.account')),
             ],
             options={
-                'constraints': [models.UniqueConstraint(fields=('account', 'expires_on', 'kind', 'channel'), name='unique_expiry_reminder')],
+                'constraints': [models.UniqueConstraint(fields=('account', 'expires_on', 'channel'), name='unique_expiry_reminder')],
             },
         ),
     ]
