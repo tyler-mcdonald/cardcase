@@ -18,7 +18,7 @@ import {
   type SessionData,
 } from "./api";
 import { announceUserChange } from "./session-channel";
-import type { MeUpdate, User } from "./types";
+import type { UserUpdate, User } from "./types";
 
 const SESSION_QUERY_KEY = ["session"] as const;
 
@@ -93,16 +93,16 @@ async function startDemoSession() {
   return getSession();
 }
 
-type UpdateMeVariables = { userId: User["id"]; update: MeUpdate };
+type UserUpdateVariables = { userId: User["id"]; update: UserUpdate };
 
-function updateUser({ update }: UpdateMeVariables) {
+function updateUser({ update }: UserUpdateVariables) {
   return updateMe(update);
 }
 
 function applyUserUpdate(
   queryClient: QueryClient,
-  saved: MeUpdate,
-  { userId }: UpdateMeVariables,
+  saved: UserUpdate,
+  { userId }: UserUpdateVariables,
 ) {
   queryClient.setQueryData<User | null>(SESSION_QUERY_KEY, (user) =>
     user?.id === userId ? { ...user, ...saved } : user,

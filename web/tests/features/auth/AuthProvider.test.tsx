@@ -10,7 +10,7 @@ import {
   useLogout,
   useStartDemo,
 } from "@/features/auth/queries";
-import type { MeUpdate, User } from "@/features/auth/types";
+import type { UserUpdate, User } from "@/features/auth/types";
 import {
   confirmLoginCode,
   getSession,
@@ -260,7 +260,7 @@ describe("AuthProvider", () => {
         sessionResponse(makeUser({ time_zone: null })),
       );
       mockedConfirmLoginCode.mockResolvedValueOnce(sessionResponse(nextUser));
-      let resolveUpdate: (update: MeUpdate) => void = () => {};
+      let resolveUpdate: (update: UserUpdate) => void = () => {};
       mockedUpdateMe.mockReturnValueOnce(
         new Promise((resolve) => {
           resolveUpdate = resolve;
