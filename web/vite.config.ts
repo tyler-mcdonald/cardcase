@@ -37,6 +37,7 @@ export default defineConfig(({ command, mode }) => {
       testTimeout: 15_000,
       env: {
         VITE_API_URL: "http://api.test",
+        TZ: "UTC",
       },
     },
   };
