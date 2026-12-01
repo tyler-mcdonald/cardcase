@@ -1,8 +1,7 @@
 from typing import Any
 
 from django.db import transaction
-from django.db.models import DecimalField, OuterRef, QuerySet, Subquery, Sum, Value
-from django.db.models.functions import Coalesce
+from django.db.models import QuerySet
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import viewsets
 from rest_framework.generics import get_object_or_404
@@ -39,19 +38,7 @@ class AccountViewSet(UserScopedViewSet):
     http_method_names = ("get", "post", "patch", "delete", "head", "options")
 
     def get_queryset(self) -> QuerySet[Account]:
-        transactions_total = (
-            Transaction.objects.filter(account=OuterRef("pk"))
-            .order_by()
-            .values("account")
-            .annotate(total=Sum("amount"))
-            .values("total")
-        )
-        return Account.objects.filter(user=self.user).annotate(
-            balance=Coalesce(
-                Subquery(transactions_total),
-                Value(0, output_field=DecimalField()),
-            )
-        )
+        return Account.objects.filter(user=self.user).with_balance()
 
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
         with transaction.atomic():
