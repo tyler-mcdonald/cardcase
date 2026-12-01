@@ -15,6 +15,7 @@ import {
   startDemo,
   deleteMe,
   updateMe,
+  type MeUpdate,
   type SessionData,
 } from "./api";
 import { announceUserChange } from "./session-channel";
@@ -96,10 +97,11 @@ async function startDemoSession() {
 export function useUpdateMe() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: updateMe,
-    onSuccess: (update) =>
+    mutationFn: ({ update }: { userId: User["id"]; update: MeUpdate }) =>
+      updateMe(update),
+    onSuccess: (saved, { userId }) =>
       queryClient.setQueryData<User | null>(SESSION_QUERY_KEY, (user) =>
-        user ? { ...user, ...update } : user,
+        user?.id === userId ? { ...user, ...saved } : user,
       ),
   });
 }

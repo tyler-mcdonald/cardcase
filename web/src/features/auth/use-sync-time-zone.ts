@@ -10,11 +10,12 @@ export function browserTimeZone(): string {
 export function useSyncTimeZone(user: User | null | undefined) {
   const { mutate } = useUpdateMe();
   const storedTimeZone = user?.time_zone;
-  const signedIn = Boolean(user);
+  const userId = user?.id;
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!userId) return;
     const timeZone = browserTimeZone();
-    if (timeZone !== storedTimeZone) mutate({ time_zone: timeZone });
-  }, [signedIn, storedTimeZone, mutate]);
+    if (timeZone !== storedTimeZone)
+      mutate({ userId, update: { time_zone: timeZone } });
+  }, [userId, storedTimeZone, mutate]);
 }
