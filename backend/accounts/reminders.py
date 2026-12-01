@@ -80,7 +80,7 @@ def _send_reminder_email(user: User, accounts: list[Account]) -> None:
 
 
 def _candidate_accounts() -> QuerySet[Account]:
-    """Unreminded accounts of eligible users that may be in the window in any time zone."""
+    """Unreminded accounts of eligible users within the window in some time zone."""
     utc_today = timezone.now().date()
     return (
         Account.objects.filter(
@@ -97,7 +97,7 @@ def _candidate_accounts() -> QuerySet[Account]:
 
 
 def _accounts_to_remind_now(user: User, accounts: list[Account]) -> list[Account]:
-    """Accounts expiring within the window by the user's local date, once past send time."""
+    """Accounts expiring within the window locally, once past the user's send time."""
     local_now = _local_now(user)
     if local_now is None:
         return []
