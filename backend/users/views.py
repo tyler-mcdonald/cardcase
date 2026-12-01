@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, cast
 
 from allauth.account.adapter import get_adapter
 from allauth.account.utils import setup_user_email
@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from users.models import User
+from users.serializers import MeSerializer
 
 
 class RequestLoginOrSignupCodeView(RequestLoginCodeView):  # type: ignore[misc]
@@ -56,6 +57,13 @@ def _create_unverified_user(request: HttpRequest, email: str) -> User:
 
 
 class MeView(APIView):
+    def patch(self, request: Request) -> Response:
+        user = cast(User, request.user)
+        serializer = MeSerializer(user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
     def delete(self, request: Request) -> Response:
         user = request.user
         user.delete()
