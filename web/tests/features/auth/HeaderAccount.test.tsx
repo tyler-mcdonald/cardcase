@@ -2,7 +2,11 @@ import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HeaderAccount } from "@/features/auth/HeaderAccount";
 import { useLogout } from "@/features/auth/queries";
-import { mockSignedInUser, TEST_USER } from "@tests/features/auth/fixtures";
+import {
+  makeUser,
+  mockSignedInUser,
+  TEST_USER,
+} from "@tests/features/auth/fixtures";
 import { renderWithProviders } from "@tests/render";
 
 vi.mock("@/features/auth/use-auth");
@@ -24,7 +28,7 @@ describe("HeaderAccount", () => {
   });
 
   it("shows the email for a demo user", () => {
-    mockSignedInUser({ id: "2", email: "demo-2@demo.invalid", is_demo: true });
+    mockSignedInUser(makeUser({ email: "demo-2@demo.invalid", is_demo: true }));
 
     renderWithProviders(<HeaderAccount />);
 
