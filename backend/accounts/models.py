@@ -5,13 +5,35 @@ from typing import ClassVar
 from django.conf import settings
 from django.core.validators import DomainNameValidator
 from django.db import models
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 MAX_ACCOUNTS_PER_USER = 250
 MAX_TRANSACTION_AMOUNT = Decimal("99_999_999.99")
 
 
-class AccountManager(models.Manager["Account"]):
+class AccountQuerySet(models.QuerySet["Account"]):
+    def with_balance(self) -> "AccountQuerySet":
+        """Annotate each account with `balance`, the sum of its transactions."""
+        transactions_total = (
+            Transaction.objects.filter(account=models.OuterRef("pk"))
+            .order_by()
+            .values("account")
+            .annotate(total=models.Sum("amount"))
+            .values("total")
+        )
+        return self.annotate(
+            balance=Coalesce(
+                models.Subquery(transactions_total),
+                models.Value(0, output_field=models.DecimalField()),
+            )
+        )
+
+
+_AccountManagerBase = models.Manager.from_queryset(AccountQuerySet)
+
+
+class AccountManager(_AccountManagerBase["Account"]):
     def get_queryset(self) -> models.QuerySet["Account"]:
         return super().get_queryset().filter(deleted_at__isnull=True)
 
