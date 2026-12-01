@@ -1,0 +1,28 @@
+name: Expiry reminders
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: expiry-reminders
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Run expiry reminders
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: >-
+          curl --fail-with-body --silent --show-error
+          --retry 3 --retry-delay 30 --retry-all-errors
+          --max-time 120
+          --request POST
+          --header "Authorization: Bearer $CRON_SECRET"
+          https://api.cardcase.app/v1/expiry-reminders/run
