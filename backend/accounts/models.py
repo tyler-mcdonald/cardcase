@@ -55,6 +55,7 @@ class Account(models.Model):
         max_length=253, blank=True, default="", validators=[DomainNameValidator()]
     )
     expires_on = models.DateField(null=True, blank=True)
+    reminded_expires_on = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
