@@ -28,9 +28,7 @@ describe("HeaderAccount", () => {
   });
 
   it("shows the email for a demo user", () => {
-    mockSignedInUser(
-      makeUser({ id: "2", email: "demo-2@demo.invalid", is_demo: true }),
-    );
+    mockSignedInUser(makeUser({ email: "demo-2@demo.invalid", is_demo: true }));
 
     renderWithProviders(<HeaderAccount />);
 

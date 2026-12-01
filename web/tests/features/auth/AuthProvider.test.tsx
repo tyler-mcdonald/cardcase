@@ -139,9 +139,7 @@ describe("AuthProvider", () => {
     mockedGetSession
       .mockResolvedValueOnce(sessionResponse(null))
       .mockResolvedValueOnce(
-        sessionResponse(
-          makeUser({ id: "2", email: "demo@example.com", is_demo: true }),
-        ),
+        sessionResponse(makeUser({ email: "demo@example.com", is_demo: true })),
       );
     mockedStartDemo.mockResolvedValueOnce(null);
 
@@ -252,7 +250,6 @@ describe("AuthProvider", () => {
 
     it("keeps a sync for the previous user out of the next user's session", async () => {
       const nextUser = makeUser({
-        id: "2",
         email: "next@example.com",
         time_zone: BROWSER_TIME_ZONE,
       });
