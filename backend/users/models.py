@@ -11,7 +11,7 @@ from django.db import models
 
 @cache
 def _time_zone_names() -> frozenset[str]:
-    return frozenset(zoneinfo.available_timezones())
+    return frozenset(zoneinfo.available_timezones() - {"localtime"})
 
 
 def validate_time_zone(value: str) -> None:
