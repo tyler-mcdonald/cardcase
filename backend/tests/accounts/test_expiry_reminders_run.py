@@ -35,6 +35,12 @@ def test_runs_reminders_and_returns_counts(client: Client, run_reminders: Mock) 
     run_reminders.assert_called_once_with()
 
 
+def test_accepts_lowercase_bearer_scheme(client: Client, run_reminders: Mock) -> None:
+    response = _post(client, f"bearer {SECRET}")
+
+    assert response.status_code == 200
+
+
 def test_returns_error_when_any_reminder_fails(
     client: Client, run_reminders: Mock
 ) -> None:

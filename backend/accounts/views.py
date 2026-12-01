@@ -104,13 +104,15 @@ class UserTransactionViewSet(UserScopedViewSet):
 
 
 class HasCronSecret(BasePermission):
+    """Allows only requests bearing the configured CRON_SECRET; an unset secret rejects all."""
+
     def has_permission(self, request: Request, view: APIView) -> bool:
         expected = settings.CRON_SECRET
         scheme, _, given = request.headers.get("Authorization", "").partition(" ")
         return bool(
             expected
             and given
-            and scheme == "Bearer"
+            and scheme.lower() == "bearer"
             and secrets.compare_digest(given.encode(), expected.encode())
         )
 
@@ -121,9 +123,7 @@ class ExpiryRemindersRunView(APIView):
 
     def post(self, request: Request) -> Response:
         result = send_expiry_reminders()
-        return Response(
-            {"sent": result.sent, "failed": result.failed},
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            if result.failed
-            else status.HTTP_200_OK,
-        )
+        payload = {"sent": result.sent, "failed": result.failed}
+        if result.failed:
+            return Response(payload, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response(payload)
