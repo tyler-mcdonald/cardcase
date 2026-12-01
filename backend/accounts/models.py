@@ -1,6 +1,6 @@
 import uuid
 from decimal import Decimal
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from django.conf import settings
 from django.core.validators import DomainNameValidator
@@ -13,7 +13,7 @@ MAX_TRANSACTION_AMOUNT = Decimal("99_999_999.99")
 
 
 class AccountQuerySet(models.QuerySet["Account"]):
-    def with_balance(self) -> "AccountQuerySet":
+    def with_balance(self) -> Self:
         """Annotate each account with `balance`, the sum of its transactions."""
         transactions_total = (
             Transaction.objects.filter(account=models.OuterRef("pk"))
