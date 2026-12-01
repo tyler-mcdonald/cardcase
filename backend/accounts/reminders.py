@@ -5,7 +5,6 @@ from itertools import groupby
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db.models import F, QuerySet
@@ -68,14 +67,9 @@ def _remind_user(user: User, accounts: list[Account]) -> bool:
 def _candidate_accounts() -> QuerySet[Account]:
     """Unreminded accounts of eligible users that may be due in any time zone."""
     utc_today = timezone.now().date()
-    verified_users = EmailAddress.objects.filter(
-        verified=True, email__iexact=F("user__email")
-    ).values("user")
     return (
         Account.objects.filter(
-            user__is_active=True,
-            user__is_demo=False,
-            user__in=verified_users,
+            user__in=User.objects.emailable(),
             expires_on__range=(
                 utc_today - MAX_TIME_ZONE_DATE_SHIFT,
                 utc_today + REMINDER_WINDOW + MAX_TIME_ZONE_DATE_SHIFT,
