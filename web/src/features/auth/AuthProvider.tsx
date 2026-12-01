@@ -1,6 +1,7 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { sessionQuery, useSyncTimeZone } from "./queries";
+import { sessionQuery } from "./queries";
+import { useSyncTimeZone } from "./use-sync-time-zone";
 import { onUserChangeElsewhere } from "./session-channel";
 import { AuthContext } from "./use-auth";
 
