@@ -185,6 +185,35 @@ def test_failed_send_is_counted_and_does_not_stop_others(
     assert _reminded(failing) is None
 
 
+def test_invalid_time_zone_is_counted_and_does_not_stop_others(
+    owner: User, other_user: User
+) -> None:
+    _verify(other_user)
+    User.objects.filter(pk=owner.pk).update(time_zone="Not/AZone")
+    failing = create_account(owner, expires_on=TODAY)
+    create_account(other_user, expires_on=TODAY)
+
+    assert send_expiry_reminders() == ReminderRun(sent=1, failed=1)
+    assert mail.outbox[0].to == [other_user.email]
+    assert _reminded(failing) is None
+
+
+def test_skips_marking_when_expiry_changes_during_send(
+    owner: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    account = create_account(owner, expires_on=TODAY)
+    original = EmailBackend.send_messages
+
+    def send(self: EmailBackend, messages: Any) -> int:
+        Account.objects.filter(pk=account.pk).update(expires_on=date(2026, 3, 10))
+        return original(self, messages)
+
+    monkeypatch.setattr(EmailBackend, "send_messages", send)
+
+    assert send_expiry_reminders() == ReminderRun(sent=1, failed=0)
+    assert _reminded(account) is None
+
+
 def test_command_prints_counts(owner: User) -> None:
     create_account(owner, expires_on=TODAY)
     out = StringIO()
