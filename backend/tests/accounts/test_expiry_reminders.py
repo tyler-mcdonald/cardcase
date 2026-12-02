@@ -8,7 +8,7 @@ import time_machine
 from allauth.account.models import EmailAddress
 from django.core import mail
 from django.core.mail.backends.locmem import EmailBackend
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 
 from accounts.models import Account, ExpiryReminder
 from accounts.reminders import ReminderRun, reminder_send_time, send_expiry_reminders
@@ -252,4 +252,20 @@ def test_command_prints_counts(owner: User) -> None:
 
     call_command("send_expiry_reminders", stdout=out)
 
-    assert out.getvalue().strip() == "Sent 1 expiry reminder emails, 0 failed."
+    assert out.getvalue().strip() == "Expiry reminders: 1 sent, 0 failed."
+
+
+def test_command_fails_after_sending_the_rest_when_a_reminder_fails(
+    owner: User, other_user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _verify(other_user)
+    create_account(owner, expires_on=TODAY)
+    create_account(other_user, expires_on=TODAY)
+    _fail_sends(monkeypatch, owner.email)
+    out = StringIO()
+
+    with pytest.raises(CommandError, match="1 expiry reminder emails failed"):
+        call_command("send_expiry_reminders", stdout=out)
+
+    assert out.getvalue().strip() == "Expiry reminders: 1 sent, 1 failed."
+    assert mail.outbox[0].to == [other_user.email]
