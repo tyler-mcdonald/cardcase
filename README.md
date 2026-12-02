@@ -1,6 +1,6 @@
 # cardcase
 
-Keep track of your gift cards and flight credits.
+Track your gift cards 🎁 and flight credits ✈️.
 
 Visit **[cardcase.app](https://cardcase.app)** to sign up or try the demo.
 

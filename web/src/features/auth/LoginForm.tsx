@@ -41,7 +41,7 @@ export function LoginForm() {
           cardcase
         </Title>
         <Text c="dimmed" ta="center">
-          Keep track of your gift cards and flight credits.
+          Track your gift cards and flight credits.
         </Text>
       </Stack>
       {step === "email" ? (
