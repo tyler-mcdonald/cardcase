@@ -215,8 +215,3 @@ HEADLESS_FRONTEND_URLS = {
 }
 
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
-
-
-# Scheduled jobs
-
-CRON_SECRET = env("CRON_SECRET", default="")
