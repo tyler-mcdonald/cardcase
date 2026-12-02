@@ -1,6 +1,6 @@
 # cardcase
 
-A virtual case to store and track gift cards 🎁, flight credits ✈️, and other cash-like accounts 💸.
+Track your gift cards 🎁 and flight credits ✈️.
 
 Visit **[cardcase.app](https://cardcase.app)** to sign up or try the demo.
 
