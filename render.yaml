@@ -7,6 +7,14 @@ projects:
         permissions:
           protection: enabled # Prevent destructive actions by non-admins
 
+        envVarGroups:
+          - name: cardcase-backend-shared
+            envVars:
+              - key: DJANGO_SETTINGS_MODULE
+                value: config.settings.production
+              - key: FRONTEND_URL
+                value: https://cardcase.app
+
         databases:
           - name: cardcase-db
             plan: basic-256mb
@@ -35,8 +43,7 @@ projects:
             domains:
               - api.cardcase.app
             envVars:
-              - key: DJANGO_SETTINGS_MODULE
-                value: config.settings.production
+              - fromGroup: cardcase-backend-shared
               - key: SECRET_KEY
                 sync: false
               - key: RESEND_API_KEY
@@ -49,8 +56,6 @@ projects:
                   property: connectionString
               - key: DJANGO_ALLOWED_HOSTS
                 value: api.cardcase.app
-              - key: FRONTEND_URL
-                value: https://cardcase.app
 
           - type: cron
             name: cardcase-expiry-reminders
@@ -63,8 +68,7 @@ projects:
             buildCommand: pip install uv && unset VIRTUAL_ENV && uv sync --frozen --no-dev
             startCommand: unset VIRTUAL_ENV && uv run --no-sync python manage.py send_expiry_reminders
             envVars:
-              - key: DJANGO_SETTINGS_MODULE
-                value: config.settings.production
+              - fromGroup: cardcase-backend-shared
               - key: SECRET_KEY
                 fromService:
                   name: cardcase-backend
@@ -79,8 +83,6 @@ projects:
                 fromDatabase:
                   name: cardcase-db
                   property: connectionString
-              - key: FRONTEND_URL
-                value: https://cardcase.app
 
           - type: web
             name: cardcase-web
