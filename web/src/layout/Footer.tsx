@@ -43,6 +43,8 @@ export function Footer(props: Pick<GroupProps, "visibleFrom">) {
       </Text>
       <Anchor
         href={REPO_URL}
+        target="_blank"
+        rel="noreferrer"
         c="dimmed"
         aria-label="cardcase on GitHub"
         className={classes.link}
