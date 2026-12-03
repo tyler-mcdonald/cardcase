@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppLayout } from "@/AppLayout";
 import { useLogout } from "@/features/auth/queries";
 import { DesktopHeader } from "@/layout/DesktopHeader";
+import { Footer } from "@/layout/Footer";
 import { MobileHeader } from "@/layout/MobileHeader";
 import { MobileTabBar } from "@/layout/MobileTabBar";
 import { mockSignedInUser } from "@tests/features/auth/fixtures";
@@ -65,6 +66,43 @@ describe("AppLayout", () => {
     screen.getByText("Other content");
     screen.getByRole("navigation", { name: "Primary" });
     screen.getByText("test@example.com");
+  });
+
+  it("shows the footer only from desktop widths on most pages", () => {
+    renderAround(<AppLayout />, "/other");
+
+    expect(screen.getByRole("contentinfo").className).toContain(
+      "mantine-visible-from-sm",
+    );
+  });
+
+  it("shows the footer at all widths on settings", () => {
+    renderAround(<AppLayout />, "/settings");
+
+    expect(screen.getByRole("contentinfo").className).not.toContain(
+      "mantine-visible-from-sm",
+    );
+  });
+});
+
+describe("Footer", () => {
+  it("links Contact to a support email with a prefilled subject", () => {
+    renderWithProviders(<Footer />);
+
+    expect(
+      screen.getByRole("link", { name: "Contact" }).getAttribute("href"),
+    ).toBe("mailto:support@cardcase.app?subject=cardcase%20support");
+  });
+
+  it("links the GitHub logo to the source code in a new tab", () => {
+    renderWithProviders(<Footer />);
+
+    const link = screen.getByRole("link", { name: "cardcase on GitHub" });
+    expect(link.getAttribute("href")).toBe(
+      "https://github.com/tyler-mcdonald/cardcase",
+    );
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
   });
 });
 

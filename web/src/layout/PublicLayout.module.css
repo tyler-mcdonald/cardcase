@@ -1,0 +1,4 @@
+.page {
+  composes: shell from "./Footer.module.css";
+  padding-bottom: max(var(--mantine-spacing-md), env(safe-area-inset-bottom));
+}

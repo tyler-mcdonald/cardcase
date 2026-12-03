@@ -7,12 +7,15 @@ import { NotFoundPage } from "./routes/NotFoundPage";
 import { SettingsPage } from "./routes/SettingsPage";
 import { TransactionsPage } from "./routes/TransactionsPage";
 import { ProtectedRoute } from "@/features/auth/ProtectedRoute";
+import { PublicLayout } from "@/layout/PublicLayout";
 
 function App() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/demo" element={<DemoPage />} />
+      <Route element={<PublicLayout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/demo" element={<DemoPage />} />
+      </Route>
       <Route
         element={
           <ProtectedRoute>

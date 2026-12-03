@@ -13,6 +13,10 @@ vi.mock("@/features/auth/LoginForm", () => ({
   LoginForm: () => <div>Login form</div>,
 }));
 
+vi.mock("@/features/auth/DemoEntry", () => ({
+  DemoEntry: () => <div>Demo entry</div>,
+}));
+
 vi.mock("@/features/auth/HeaderAccount", () => ({
   HeaderAccount: () => <div>Header account</div>,
 }));
@@ -35,3 +39,15 @@ it("redirects /settings to the login page when signed out", () => {
   screen.getByText("Login form");
   expect(screen.queryByRole("heading", { name: "Settings" })).toBeNull();
 });
+
+it.each(["/login", "/demo"])(
+  "shows the footer at all widths on %s",
+  (route) => {
+    vi.mocked(useAuth).mockReturnValue({ user: null });
+
+    renderWithProviders(<App />, { route });
+
+    const footer = screen.getByRole("contentinfo");
+    expect(footer.className).not.toContain("mantine-visible-from-sm");
+  },
+);
