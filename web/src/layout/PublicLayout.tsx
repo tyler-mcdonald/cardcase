@@ -7,7 +7,7 @@ import classes from "./PublicLayout.module.css";
 export function PublicLayout() {
   return (
     <Box className={classes.page}>
-      <Box className={classes.content}>
+      <Box>
         <Outlet />
       </Box>
       <Footer />

@@ -4,7 +4,3 @@
   min-height: 100dvh;
   padding-bottom: max(var(--mantine-spacing-md), env(safe-area-inset-bottom));
 }
-
-.content {
-  flex: 1;
-}

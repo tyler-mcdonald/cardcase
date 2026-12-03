@@ -1,7 +1,8 @@
 import { Anchor, Group, Text, type GroupProps } from "@mantine/core";
+import { APP_NAME } from "@/lib/constants";
 import classes from "./Footer.module.css";
 
-const SUPPORT_MAILTO = "mailto:support@cardcase.app?subject=cardcase%20support";
+const SUPPORT_MAILTO = `mailto:support@cardcase.app?subject=${encodeURIComponent(`${APP_NAME} support`)}`;
 const REPO_URL = "https://github.com/tyler-mcdonald/cardcase";
 const GITHUB_MARK_SIZE = 20;
 
@@ -46,7 +47,7 @@ export function Footer(props: Pick<GroupProps, "visibleFrom">) {
         target="_blank"
         rel="noreferrer"
         c="dimmed"
-        aria-label="cardcase on GitHub"
+        aria-label={`${APP_NAME} on GitHub`}
         className={classes.link}
       >
         <GitHubMark />

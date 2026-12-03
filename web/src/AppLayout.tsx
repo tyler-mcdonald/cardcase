@@ -7,6 +7,7 @@ import { MobileHeader } from "@/layout/MobileHeader";
 import { MobileTabBar } from "@/layout/MobileTabBar";
 import classes from "./AppLayout.module.css";
 
+/** Signed-in page shell with navigation and footer. */
 export function AppLayout() {
   const isSettings = useMatch("/settings") !== null;
 
