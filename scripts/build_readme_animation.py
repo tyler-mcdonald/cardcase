@@ -21,7 +21,7 @@ FRAME_MS = 3000
 
 
 def fit(path: Path) -> Image.Image:
-    """Scale a screenshot to fit the frame, centered on the backdrop."""
+    """Fill the frame if the ratio matches, else center on the backdrop."""
     shot = Image.open(path).convert("RGB")
     if shot.width * SIZE[1] == shot.height * SIZE[0]:
         return shot.resize(SIZE, Image.Resampling.LANCZOS)
