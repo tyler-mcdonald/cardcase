@@ -94,14 +94,15 @@ describe("Footer", () => {
     ).toBe("mailto:support@cardcase.app?subject=cardcase%20support");
   });
 
-  it("links the GitHub logo to the source code", () => {
+  it("links the GitHub logo to the source code in a new tab", () => {
     renderWithProviders(<Footer />);
 
-    expect(
-      screen
-        .getByRole("link", { name: "cardcase on GitHub" })
-        .getAttribute("href"),
-    ).toBe("https://github.com/tyler-mcdonald/cardcase");
+    const link = screen.getByRole("link", { name: "cardcase on GitHub" });
+    expect(link.getAttribute("href")).toBe(
+      "https://github.com/tyler-mcdonald/cardcase",
+    );
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noreferrer");
   });
 });
 
