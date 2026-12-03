@@ -1,7 +1,5 @@
 .page {
-  display: flex;
-  flex-direction: column;
-  min-height: 100dvh;
+  composes: shell from "./layout/Footer.module.css";
   padding-top: max(8px, env(safe-area-inset-top));
   padding-bottom: calc(
     var(--tab-bar-height) + env(safe-area-inset-bottom) +
