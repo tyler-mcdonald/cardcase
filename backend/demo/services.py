@@ -37,5 +37,5 @@ def create_demo_user() -> User:
 @transaction.atomic
 def start_demo() -> User:
     user = create_demo_user()
-    seed_accounts_and_transactions(user, DEMO_DATASET)
+    seed_accounts_and_transactions(user, DEMO_DATASET, generated_spends=0)
     return user
