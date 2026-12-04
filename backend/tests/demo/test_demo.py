@@ -10,6 +10,7 @@ from django.test import Client
 from django.utils import timezone
 
 from accounts.models import Account, Transaction
+from demo.dataset import DEMO_DATASET
 from demo.seed_data import create_verified_user
 from demo.services import (
     DEMO_EMAIL_ATTEMPTS,
@@ -55,7 +56,9 @@ def test_anonymous_start_creates_and_logs_in_seeded_demo_user(client: Client) ->
     )
     assert EmailAddress.objects.filter(user=user, verified=True, primary=True).exists()
     assert Account.objects.filter(user=user).exists()
-    assert Transaction.objects.filter(account__user=user).exists()
+    assert Transaction.objects.filter(account__user=user).count() == sum(
+        len(seed.transactions) for seed in DEMO_DATASET
+    )
     session = get_session(client)
     assert session.status_code == 200
     assert session.json()["data"]["user"]["is_demo"] is True
