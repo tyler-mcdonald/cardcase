@@ -47,14 +47,14 @@ def get_or_create_seed_user(email: str) -> User:
 
 @transaction.atomic
 def seed_accounts_and_transactions(
-    user: User, dataset: Sequence[SeedAccount]
+    user: User, dataset: Sequence[SeedAccount], *, generated_spends: int
 ) -> SeedResult:
     if Account.objects.filter(user=user).exists():
         return SeedResult()
     today = timezone.localdate()
     rng = random.Random(GENERATED_SPENDS_RANDOM_SEED)
     accounts = _create_accounts(user, dataset, today)
-    transactions = _create_transactions(accounts, dataset, today, rng)
+    transactions = _create_transactions(accounts, dataset, today, rng, generated_spends)
     return SeedResult(len(accounts), len(transactions))
 
 
@@ -71,11 +71,12 @@ def _create_transactions(
     dataset: Sequence[SeedAccount],
     today: date,
     rng: random.Random,
+    generated_spends: int,
 ) -> list[Transaction]:
     return Transaction.objects.bulk_create(
         row
         for account, seed in zip(accounts, dataset, strict=True)
-        for row in _build_transactions(account, seed, today, rng)
+        for row in _build_transactions(account, seed, today, rng, generated_spends)
     )
 
 
@@ -96,10 +97,14 @@ def _build_account(user: User, seed: SeedAccount, today: date) -> Account:
 
 
 def _build_transactions(
-    account: Account, seed: SeedAccount, today: date, rng: random.Random
+    account: Account,
+    seed: SeedAccount,
+    today: date,
+    rng: random.Random,
+    generated_spends: int,
 ) -> list[Transaction]:
     rows = list(seed.transactions) + [
-        _random_spend(rng, seed.name) for _ in range(GENERATED_SPENDS_PER_ACCOUNT)
+        _random_spend(rng, seed.name) for _ in range(generated_spends)
     ]
     return [
         Transaction(
