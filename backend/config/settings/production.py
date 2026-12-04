@@ -50,4 +50,4 @@ MAILERS = {
 
 # Do not change this unless you've updated the domain with the provider,
 # which should happen rarely, if ever.
-DEFAULT_FROM_EMAIL = "noreply@mail.cardcase.app"
+DEFAULT_FROM_EMAIL = "Cardcase <noreply@mail.cardcase.app>"

@@ -1,3 +1,4 @@
+from email.utils import parseaddr
 from unittest.mock import Mock, patch
 
 from anymail.backends.resend import EmailBackend
@@ -20,3 +21,10 @@ def test_production_email_times_out_after_5s_connect_and_10s_read() -> None:
         backend.send_messages([message])
 
     assert request.call_args.kwargs["timeout"] == (5, 10)
+
+
+def test_production_email_sends_as_cardcase_from_noreply_address() -> None:
+    assert parseaddr(production.DEFAULT_FROM_EMAIL) == (
+        "Cardcase",
+        "noreply@mail.cardcase.app",
+    )
