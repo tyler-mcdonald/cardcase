@@ -14,7 +14,7 @@ FRAMES = [
     "mobile-transactions.png",
 ]
 SIZE = (1024, 680)
-BACKDROP = "#f6f8fa"
+BACKDROP = "#eaeef2"
 BORDER = "#d0d7de"
 PADDING = 24
 FRAME_MS = 3000
@@ -34,7 +34,10 @@ def fit(path: Path) -> Image.Image:
 
 def main() -> None:
     """Write the animation, one frame per screenshot."""
-    frames = [fit(SOURCES / name) for name in FRAMES]
+    frames = [
+        fit(SOURCES / name).quantize(method=Image.Quantize.FASTOCTREE)
+        for name in FRAMES
+    ]
     frames[0].save(
         OUTPUT,
         save_all=True,
