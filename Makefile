@@ -1,4 +1,4 @@
-.PHONY: setup setup-backend setup-web dev-backend dev-web up down reset logs
+.PHONY: setup setup-backend setup-web dev-backend dev-web up down reset logs readme-animation
 .NOTPARALLEL:
 
 compose = docker compose --env-file backend/.env.example
@@ -42,3 +42,7 @@ reset:
 
 logs:
 	$(compose) logs -f
+
+# Rebuild the README's animation from the screenshots in docs/images/readme/.
+readme-animation:
+	uv run --no-project --with pillow python scripts/build_readme_animation.py

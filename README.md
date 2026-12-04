@@ -1,16 +1,20 @@
+<div align="center">
+
 # cardcase
 
 Track your gift cards 🎁 and flight credits ✈️.
 
 Visit **[cardcase.app](https://cardcase.app)** to sign up or try the demo.
 
-## Screenshots
+![React](https://img.shields.io/badge/React-087EA4?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Django](https://img.shields.io/badge/Django-092E20?style=flat-square&logo=django&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Render](https://img.shields.io/badge/Render-46E3B7?style=flat-square&logo=render&logoColor=black)
 
-![Accounts page](docs/images/accounts.png)
+![cardcase's desktop accounts, desktop transactions, mobile accounts, and mobile transactions pages](docs/images/readme.gif)
 
-![Transactions page](docs/images/transactions.png)
-
-![Login form](docs/images/login.png)
+</div>
 
 ## Development
 
