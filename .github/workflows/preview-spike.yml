@@ -1,0 +1,68 @@
+name: Preview spike
+
+on:
+  push:
+    branches: [claude/preview-spike]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-spike
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ALLOWED_EMAIL: ${{ secrets.PREVIEW_ALLOWED_EMAIL }}
+      PREVIEW_MINUTES: 10
+    steps:
+      - name: Require the allowed email
+        run: |
+          if [ -z "$ALLOWED_EMAIL" ]; then
+            echo "::error::PREVIEW_ALLOWED_EMAIL is not set; refusing to open an unprotected tunnel"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - name: Install cloudflared
+        run: |
+          curl -fsSL -o /usr/local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x /usr/local/bin/cloudflared
+          cloudflared --version
+          if ! cloudflared tunnel --help | grep -q -- --allowed-mail; then
+            echo "::error::this cloudflared has no --allowed-mail flag; refusing to open an unprotected tunnel"
+            exit 1
+          fi
+
+      - name: Open the tunnel
+        run: |
+          cloudflared tunnel --no-autoupdate --url http://localhost:3000 --allowed-mail "$ALLOWED_EMAIL" > tunnel.log 2>&1 &
+          for _ in $(seq 1 60); do
+            url=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' tunnel.log | head -1 || true)
+            [ -n "$url" ] && break
+            sleep 1
+          done
+          if [ -z "$url" ]; then
+            cat tunnel.log
+            exit 1
+          fi
+          echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Start the app
+        run: docker compose --env-file backend/.env.example -f compose.yml -f compose.preview.yml up -d --build --wait
+
+      - name: Serve the preview
+        run: |
+          echo "PREVIEW READY: $PREVIEW_URL"
+          echo "Stopping in $PREVIEW_MINUTES minutes"
+          sleep $((PREVIEW_MINUTES * 60))
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          cat tunnel.log || true
+          docker compose --env-file backend/.env.example -f compose.yml -f compose.preview.yml logs --tail 100 || true

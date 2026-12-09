@@ -1,0 +1,9 @@
+services:
+  backend:
+    environment:
+      FRONTEND_URL: ${PREVIEW_URL:?PREVIEW_URL must be set}
+
+  web:
+    environment:
+      VITE_API_URL: ""
+      API_PROXY_TARGET: http://backend:8000
