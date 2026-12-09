@@ -53,6 +53,7 @@ const softRedVars = (
 
 export const theme = createTheme({
   primaryColor: THEME_COLOR,
+  cursorType: "pointer",
   variantColorResolver,
   components: {
     ActionIcon: ActionIcon.extend({

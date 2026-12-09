@@ -145,7 +145,6 @@
 .cardButton {
   position: absolute;
   inset: 0;
-  cursor: pointer;
 }
 
 .cardButton:focus-visible {
