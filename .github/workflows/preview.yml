@@ -1,4 +1,4 @@
-name: Preview
+name: Branch preview
 
 on:
   workflow_dispatch:
@@ -26,19 +26,10 @@ jobs:
       ALLOWED_EMAIL: ${{ secrets.PREVIEW_ALLOWED_EMAIL }}
       PREVIEW_MINUTES: ${{ inputs.minutes }}
     steps:
-      - name: Check the inputs
-        run: |
-          if [ -z "$ALLOWED_EMAIL" ]; then
-            echo "::error::PREVIEW_ALLOWED_EMAIL is not set; refusing to open an unprotected tunnel"
-            exit 1
-          fi
-          if ! [[ "$PREVIEW_MINUTES" =~ ^[0-9]+$ ]] || [ "$PREVIEW_MINUTES" -lt 1 ] || [ "$PREVIEW_MINUTES" -gt 60 ]; then
-            echo "::error::minutes must be a whole number from 1 to 60, got '$PREVIEW_MINUTES'"
-            exit 1
-          fi
-          echo "PREVIEW_MINUTES=$((10#$PREVIEW_MINUTES))" >> "$GITHUB_ENV"
-
       - uses: actions/checkout@v7
+
+      - name: Check the inputs
+        run: python3 scripts/check_preview_inputs.py "$ALLOWED_EMAIL" "$PREVIEW_MINUTES"
 
       - name: Install cloudflared
         run: |
