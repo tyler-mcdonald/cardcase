@@ -4,71 +4,71 @@ import argparse
 import json
 import os
 import re
-import stat
 import subprocess
 import sys
 import time
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any, NoReturn
 
 WORKFLOW = "repos/{owner}/{repo}/actions/workflows/preview.yml"
 RUNS = "repos/{owner}/{repo}/actions/runs"
 FIND_RUN_SECONDS = 60
 CLOCK_SKEW = timedelta(seconds=30)
+
 MAX_MINUTES = 60
+APP_URL = "http://localhost:3000"
 CLOUDFLARED = Path("/usr/local/bin/cloudflared")
-CLOUDFLARED_URL = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64"
+CLOUDFLARED_URL = (
+    "https://github.com/cloudflare/cloudflared/releases/latest/download/"
+    "cloudflared-linux-amd64"
+)
 TUNNEL_LOG = Path("tunnel.log")
 TUNNEL_SECONDS = 60
 TUNNEL_BANNER = re.compile(r"\|\s+(https://[a-z0-9-]+\.trycloudflare\.com)")
-APP_URL = "http://localhost:3000"
 
 
-def fail(message: str) -> None:
-    """Show the message as a workflow error and stop."""
-    print(f"::error::{message}")
-    sys.exit(1)
-
-
-def set_job_env(name: str, value: str) -> None:
-    """Pass a variable on to the job's later steps."""
-    with open(os.environ["GITHUB_ENV"], "a") as env:
-        env.write(f"{name}={value}\n")
-
-
-def gh_api(*args: str) -> dict:
-    """The JSON response of a `gh api` call, or {} when it has no body."""
-    result = subprocess.run(["gh", "api", *args], capture_output=True, text=True)
+def gh_api(*args: str) -> Any:
+    """The JSON response of a `gh api` call, or None when it has no body."""
+    result = subprocess.run(
+        ["gh", "api", *args], check=False, capture_output=True, text=True
+    )
     if result.returncode:
         sys.exit(result.stderr.strip() or result.stdout.strip())
-    return json.loads(result.stdout) if result.stdout.strip() else {}
+    return json.loads(result.stdout) if result.stdout.strip() else None
 
 
 def current_branch() -> str:
     """The checked-out branch."""
     return subprocess.run(
-        ["git", "branch", "--show-current"], check=True, capture_output=True, text=True
+        ["git", "branch", "--show-current"],
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.strip()
 
 
-def branch_runs(branch: str) -> list[dict]:
+def branch_runs(branch: str) -> list[dict[str, Any]]:
     """The branch's most recent preview runs, newest first."""
-    return gh_api(f"{WORKFLOW}/runs?branch={branch}&per_page=20")["workflow_runs"]
+    response = gh_api(
+        "-X", "GET", f"{WORKFLOW}/runs", "-f", f"branch={branch}", "-F", "per_page=20"
+    )
+    runs: list[dict[str, Any]] = response["workflow_runs"]
+    return runs
 
 
 def start(minutes: str | None) -> None:
     """Start a preview of the current branch and print its run's page."""
     branch = current_branch()
-    started = datetime.now(timezone.utc) - CLOCK_SKEW
-    args = ["-X", "POST", f"{WORKFLOW}/dispatches", "-f", f"ref={branch}"]
-    if minutes:
-        args += ["-f", f"inputs[minutes]={minutes}"]
-    gh_api(*args)
+    requested_at = datetime.now(UTC) - CLOCK_SKEW
+    inputs = ["-f", f"inputs[minutes]={minutes}"] if minutes else []
+    gh_api("-X", "POST", f"{WORKFLOW}/dispatches", "-f", f"ref={branch}", *inputs)
+
     deadline = time.monotonic() + FIND_RUN_SECONDS
     while time.monotonic() < deadline:
         for run in branch_runs(branch):
-            if datetime.fromisoformat(run["created_at"]) >= started:
+            if datetime.fromisoformat(run["created_at"]) >= requested_at:
                 print(run["html_url"])
                 return
         time.sleep(2)
@@ -77,12 +77,24 @@ def start(minutes: str | None) -> None:
 
 def stop() -> None:
     """Cancel the current branch's running previews and print their pages."""
-    cancelled = []
-    for run in branch_runs(current_branch()):
-        if run["status"] != "completed":
-            gh_api("-X", "POST", f"{RUNS}/{run['id']}/cancel")
-            cancelled.append(run["html_url"])
-    print("\n".join(cancelled) or "no preview running")
+    running = [r for r in branch_runs(current_branch()) if r["status"] != "completed"]
+    for run in running:
+        gh_api("-X", "POST", f"{RUNS}/{run['id']}/cancel")
+        print(run["html_url"])
+    if not running:
+        print("no preview running")
+
+
+def fail(message: str) -> NoReturn:
+    """Show the message as a workflow error and stop."""
+    print(f"::error::{message}")
+    sys.exit(1)
+
+
+def append_line(env_file: str, line: str) -> None:
+    """Append a line to one of the workflow's command files."""
+    with open(os.environ[env_file], "a") as f:
+        f.write(f"{line}\n")
 
 
 def check_inputs(allowed_email: str, minutes: str) -> None:
@@ -91,34 +103,46 @@ def check_inputs(allowed_email: str, minutes: str) -> None:
         fail("PREVIEW_ALLOWED_EMAIL is not set; refusing to open an unprotected tunnel")
     if not minutes.isdigit() or not 1 <= int(minutes) <= MAX_MINUTES:
         fail(f"minutes must be a whole number from 1 to {MAX_MINUTES}, got '{minutes}'")
-    set_job_env("PREVIEW_MINUTES", str(int(minutes)))
+    append_line("GITHUB_ENV", f"PREVIEW_MINUTES={int(minutes)}")
 
 
 def install_cloudflared() -> None:
-    """Install the latest cloudflared, stopping if it can't restrict a tunnel by email."""
-    urllib.request.urlretrieve(CLOUDFLARED_URL, CLOUDFLARED)
-    CLOUDFLARED.chmod(CLOUDFLARED.stat().st_mode | stat.S_IEXEC)
+    """Install the latest cloudflared, stopping if it can't restrict access by email."""
+    with urllib.request.urlopen(CLOUDFLARED_URL) as download:
+        CLOUDFLARED.write_bytes(download.read())
+    CLOUDFLARED.chmod(0o755)
     subprocess.run([CLOUDFLARED, "--version"], check=True)
-    help_text = subprocess.run(
+    usage = subprocess.run(
         [CLOUDFLARED, "tunnel", "--help"], check=True, capture_output=True, text=True
     ).stdout
-    if "--allowed-mail" not in help_text:
-        fail("this cloudflared has no --allowed-mail flag; refusing to open an unprotected tunnel")
+    if "--allowed-mail" not in usage:
+        fail(
+            "this cloudflared has no --allowed-mail flag; "
+            "refusing to open an unprotected tunnel"
+        )
 
 
 def open_tunnel(allowed_email: str) -> None:
-    """Open a quick tunnel to the app that only the email can use, and pass its URL on."""
+    """Open a quick tunnel to the app that only the email can use; pass its URL on."""
+    command: list[str | Path] = [
+        CLOUDFLARED,
+        "tunnel",
+        "--no-autoupdate",
+        "--url",
+        APP_URL,
+    ]
     with TUNNEL_LOG.open("w") as log:
         tunnel = subprocess.Popen(
-            [CLOUDFLARED, "tunnel", "--no-autoupdate", "--url", APP_URL, "--allowed-mail", allowed_email],
+            [*command, "--allowed-mail", allowed_email],
             stdout=log,
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
+
     deadline = time.monotonic() + TUNNEL_SECONDS
     while time.monotonic() < deadline and tunnel.poll() is None:
-        if match := TUNNEL_BANNER.search(TUNNEL_LOG.read_text()):
-            set_job_env("PREVIEW_URL", match[1])
+        if banner := TUNNEL_BANNER.search(TUNNEL_LOG.read_text()):
+            append_line("GITHUB_ENV", f"PREVIEW_URL={banner[1]}")
             return
         time.sleep(1)
     fail("the tunnel did not report its URL")
@@ -126,41 +150,48 @@ def open_tunnel(allowed_email: str) -> None:
 
 def show_link(url: str, minutes: str) -> None:
     """Show the preview's link on the run's page, with when it stops."""
-    stop_at = (datetime.now(timezone.utc) + timedelta(minutes=int(minutes))).strftime("%H:%M")
+    stop_at = (datetime.now(UTC) + timedelta(minutes=int(minutes))).strftime("%H:%M")
     print(f"::notice title=Preview ready::{url} (stops at {stop_at} UTC)")
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-        summary.write(
-            f"## Preview ready\n\n{url}\n\n"
-            f"Sign in with the allowed email to open it. It stops at {stop_at} UTC, or when this run is cancelled.\n"
-        )
+    append_line(
+        "GITHUB_STEP_SUMMARY",
+        f"## Preview ready\n\n{url}\n\n"
+        f"Sign in with the allowed email to open it. "
+        f"It stops at {stop_at} UTC, or when this run is cancelled.",
+    )
 
 
 def parser() -> argparse.ArgumentParser:
-    """The command-line parser, one subcommand per step."""
+    """The command-line parser: start and stop for people, the rest for the workflow."""
     p = argparse.ArgumentParser(description=__doc__)
-    sub = p.add_subparsers(dest="command", required=True)
-    sub.add_parser("start", help="start a preview of the current branch").add_argument("minutes", nargs="?")
-    sub.add_parser("stop", help="cancel the current branch's previews")
-    check = sub.add_parser("check-inputs", help="workflow: check its inputs")
-    check.add_argument("allowed_email")
-    check.add_argument("minutes")
-    sub.add_parser("install-cloudflared", help="workflow: install cloudflared")
-    sub.add_parser("open-tunnel", help="workflow: open the tunnel").add_argument("allowed_email")
-    link = sub.add_parser("show-link", help="workflow: show the preview's link")
-    link.add_argument("url")
-    link.add_argument("minutes")
+    commands = p.add_subparsers(required=True)
+
+    sub = commands.add_parser("start", help=start.__doc__)
+    sub.add_argument("minutes", nargs="?")
+    sub.set_defaults(func=start)
+
+    sub = commands.add_parser("stop", help=stop.__doc__)
+    sub.set_defaults(func=stop)
+
+    sub = commands.add_parser("check-inputs", help=check_inputs.__doc__)
+    sub.add_argument("allowed_email")
+    sub.add_argument("minutes")
+    sub.set_defaults(func=check_inputs)
+
+    sub = commands.add_parser("install-cloudflared", help=install_cloudflared.__doc__)
+    sub.set_defaults(func=install_cloudflared)
+
+    sub = commands.add_parser("open-tunnel", help=open_tunnel.__doc__)
+    sub.add_argument("allowed_email")
+    sub.set_defaults(func=open_tunnel)
+
+    sub = commands.add_parser("show-link", help=show_link.__doc__)
+    sub.add_argument("url")
+    sub.add_argument("minutes")
+    sub.set_defaults(func=show_link)
+
     return p
 
 
-COMMANDS = {
-    "start": start,
-    "stop": stop,
-    "check-inputs": check_inputs,
-    "install-cloudflared": install_cloudflared,
-    "open-tunnel": open_tunnel,
-    "show-link": show_link,
-}
-
 if __name__ == "__main__":
     args = vars(parser().parse_args())
-    COMMANDS[args.pop("command")](**args)
+    args.pop("func")(**args)
