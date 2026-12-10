@@ -1,0 +1,88 @@
+name: Preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes to keep the preview up (at most 60)
+        type: number
+        default: 30
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSE: docker compose --env-file backend/.env.example -f compose.yml -f compose.preview.yml
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      ALLOWED_EMAIL: ${{ secrets.PREVIEW_ALLOWED_EMAIL }}
+      PREVIEW_MINUTES: ${{ inputs.minutes }}
+    steps:
+      - name: Check the inputs
+        run: |
+          if [ -z "$ALLOWED_EMAIL" ]; then
+            echo "::error::PREVIEW_ALLOWED_EMAIL is not set; refusing to open an unprotected tunnel"
+            exit 1
+          fi
+          if ! [[ "$PREVIEW_MINUTES" =~ ^[0-9]+$ ]] || [ "$PREVIEW_MINUTES" -lt 1 ] || [ "$PREVIEW_MINUTES" -gt 60 ]; then
+            echo "::error::minutes must be a whole number from 1 to 60, got '$PREVIEW_MINUTES'"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - name: Install cloudflared
+        run: |
+          curl -fsSL -o /usr/local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x /usr/local/bin/cloudflared
+          cloudflared --version
+          if ! cloudflared tunnel --help | grep -q -- --allowed-mail; then
+            echo "::error::this cloudflared has no --allowed-mail flag; refusing to open an unprotected tunnel"
+            exit 1
+          fi
+
+      - name: Open the tunnel
+        run: |
+          cloudflared tunnel --no-autoupdate --url http://localhost:3000 --allowed-mail "$ALLOWED_EMAIL" > tunnel.log 2>&1 &
+          for _ in $(seq 1 60); do
+            url=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' tunnel.log | head -1 || true)
+            [ -n "$url" ] && break
+            sleep 1
+          done
+          if [ -z "$url" ]; then
+            echo "::error::the tunnel did not report its URL"
+            exit 1
+          fi
+          echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Start the app
+        run: $COMPOSE up -d --build --wait
+
+      - name: Show the link
+        run: |
+          stop_at=$(date -u -d "+$PREVIEW_MINUTES minutes" +%H:%M)
+          echo "::notice title=Preview ready::$PREVIEW_URL (stops at $stop_at UTC)"
+          {
+            echo "## Preview ready"
+            echo
+            echo "$PREVIEW_URL"
+            echo
+            echo "Sign in with the allowed email to open it. It stops at $stop_at UTC, or when this run is cancelled."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Serve the preview
+        run: sleep $((PREVIEW_MINUTES * 60))
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          cat tunnel.log || true
+          $COMPOSE logs --tail 100 || true
