@@ -7,8 +7,6 @@ on:
         description: Minutes to keep the preview up (at most 60)
         type: number
         default: 30
-  push:
-    branches: [claude/awesome-davinci-4wapti]
 
 permissions:
   contents: read
@@ -22,7 +20,6 @@ env:
 
 jobs:
   preview:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 80
     env:
