@@ -5,5 +5,5 @@ services:
 
   web:
     environment:
-      VITE_API_URL: ""
+      VITE_API_URL: ${PREVIEW_URL}
       API_PROXY_TARGET: http://backend:8000
