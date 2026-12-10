@@ -15,6 +15,7 @@ from typing import Any, NoReturn
 
 WORKFLOW = "repos/{owner}/{repo}/actions/workflows/preview.yml"
 RUNS = "repos/{owner}/{repo}/actions/runs"
+JOB_SECONDS = 60
 
 MAX_MINUTES = 60
 APP_URL = "http://localhost:3000"
@@ -57,8 +58,19 @@ def branch_runs(branch: str) -> list[dict[str, Any]]:
     return runs
 
 
+def job_page(run: dict[str, Any]) -> str:
+    """The page of the run's preview job, once the job has started."""
+    deadline = time.monotonic() + JOB_SECONDS
+    while time.monotonic() < deadline:
+        if jobs := gh_api(f"{RUNS}/{run['workflow_run_id']}/jobs")["jobs"]:
+            page: str = jobs[0]["html_url"]
+            return page
+        time.sleep(2)
+    sys.exit(f"the preview job didn't start in time; see {run['html_url']}")
+
+
 def start(minutes: str | None) -> None:
-    """Start a preview of the current branch and print its run's page."""
+    """Start a preview of the current branch and print its job's page."""
     inputs = ["-f", f"inputs[minutes]={minutes}"] if minutes else []
     run = gh_api(
         "-X",
@@ -70,7 +82,7 @@ def start(minutes: str | None) -> None:
         "return_run_details=true",
         *inputs,
     )
-    print(run["html_url"])
+    print(job_page(run))
 
 
 def stop() -> None:
