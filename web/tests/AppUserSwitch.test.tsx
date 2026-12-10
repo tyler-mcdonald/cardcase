@@ -4,7 +4,6 @@
  */
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import App from "@/App";
 import { AuthProvider } from "@/features/auth/AuthProvider";
 import {
   confirmLoginCode,
@@ -17,7 +16,7 @@ import type { Account } from "@/features/accounts/types";
 import type { Paginated } from "@/lib/api/types";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { makePage } from "@tests/lib/api/factories";
-import { renderWithProviders } from "@tests/render";
+import { renderApp } from "@tests/render";
 import { makeUser, sessionResponse } from "@tests/features/auth/fixtures";
 
 vi.mock("@/features/auth/api");
@@ -58,11 +57,7 @@ describe("App user switch", () => {
       }),
     );
 
-    renderWithProviders(
-      <AuthProvider>
-        <App />
-      </AuthProvider>,
-    );
+    renderApp({ wrapper: AuthProvider });
 
     await screen.findByText("User A gift card");
     fireEvent.click(screen.getAllByRole("button", { name: "Account menu" })[0]);
