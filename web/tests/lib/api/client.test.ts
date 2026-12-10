@@ -149,4 +149,20 @@ describe("api client", () => {
     await expect(pending).resolves.toEqual({ id: 1 });
     expect(timeoutSpy).not.toHaveBeenCalled();
   });
+
+  it("sends requests to the page's own address when no API URL is set", async () => {
+    vi.stubEnv("VITE_API_URL", "");
+    vi.resetModules();
+    const { request: requestSameOrigin } = await import("@/lib/api/client");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await requestSameOrigin("GET", "/things/1");
+
+    expect(fetchMock.mock.calls[0][0]).toEqual(
+      new URL("/things/1", window.location.origin),
+    );
+  });
 });

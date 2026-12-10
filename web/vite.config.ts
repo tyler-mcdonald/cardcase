@@ -1,12 +1,24 @@
 import path from "node:path";
 import react from "@vitejs/plugin-react";
-import { loadEnv } from "vite";
+import { loadEnv, type UserConfig } from "vite";
 import { defineConfig } from "vitest/config";
 
 function hasBrandfetchClientId(mode: string): boolean {
   return Boolean(
     loadEnv(mode, import.meta.dirname, "VITE_").VITE_BRANDFETCH_CLIENT_ID,
   );
+}
+
+/** Dev server options that serve the API on the app's own address, when API_PROXY_TARGET is set. */
+function apiProxyServer(): UserConfig["server"] {
+  const target = process.env.API_PROXY_TARGET;
+  if (!target) return {};
+  const forward = { target, headers: { host: "localhost" } };
+  return {
+    allowedHosts: [".trycloudflare.com"],
+    hmr: { clientPort: 443 },
+    proxy: { "/v1": forward, "/_allauth": forward },
+  };
 }
 
 // https://vite.dev/config/
@@ -24,6 +36,7 @@ export default defineConfig(({ command, mode }) => {
     },
     server: {
       port: 3000,
+      ...apiProxyServer(),
     },
     test: {
       alias: {
