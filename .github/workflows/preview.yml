@@ -44,7 +44,7 @@ jobs:
         run: python3 scripts/preview.py print-preview-link "$PREVIEW_URL" "$PREVIEW_MINUTES"
 
       - name: Serve the preview
-        run: sleep $((PREVIEW_MINUTES * 60))
+        run: sleep "${PREVIEW_MINUTES}m"
 
       - name: Show logs on failure
         if: failure()

@@ -15,8 +15,6 @@ from typing import Any, NoReturn
 
 WORKFLOW = "repos/{owner}/{repo}/actions/workflows/preview.yml"
 RUNS = "repos/{owner}/{repo}/actions/runs"
-FIND_RUN_SECONDS = 60
-CLOCK_SKEW = timedelta(seconds=30)
 
 MAX_MINUTES = 60
 APP_URL = "http://localhost:3000"
@@ -61,19 +59,18 @@ def branch_runs(branch: str) -> list[dict[str, Any]]:
 
 def start(minutes: str | None) -> None:
     """Start a preview of the current branch and print its run's page."""
-    branch = current_branch()
-    requested_at = datetime.now(UTC) - CLOCK_SKEW
     inputs = ["-f", f"inputs[minutes]={minutes}"] if minutes else []
-    gh_api("-X", "POST", f"{WORKFLOW}/dispatches", "-f", f"ref={branch}", *inputs)
-
-    deadline = time.monotonic() + FIND_RUN_SECONDS
-    while time.monotonic() < deadline:
-        for run in branch_runs(branch):
-            if datetime.fromisoformat(run["created_at"]) >= requested_at:
-                print(run["html_url"])
-                return
-        time.sleep(2)
-    sys.exit("the preview started, but its run didn't show up in time")
+    run = gh_api(
+        "-X",
+        "POST",
+        f"{WORKFLOW}/dispatches",
+        "-f",
+        f"ref={current_branch()}",
+        "-F",
+        "return_run_details=true",
+        *inputs,
+    )
+    print(run["html_url"])
 
 
 def stop() -> None:
@@ -99,12 +96,11 @@ def append_line(env_file: str, line: str) -> None:
 
 
 def validate_inputs(allowed_email: str, minutes: str) -> None:
-    """Stop unless the inputs are usable, and pass the minutes on as a plain number."""
+    """Stop unless the inputs are usable."""
     if not allowed_email:
         fail("PREVIEW_ALLOWED_EMAIL is not set; refusing to open an unprotected tunnel")
     if not minutes.isdigit() or not 1 <= int(minutes) <= MAX_MINUTES:
         fail(f"minutes must be a whole number from 1 to {MAX_MINUTES}, got '{minutes}'")
-    append_line("GITHUB_ENV", f"PREVIEW_MINUTES={int(minutes)}")
 
 
 def install_cloudflared() -> None:
@@ -125,16 +121,17 @@ def install_cloudflared() -> None:
 
 def open_tunnel(allowed_email: str) -> None:
     """Open a quick tunnel to the app that only the email can use; pass its URL on."""
-    command: list[str | Path] = [
-        CLOUDFLARED,
-        "tunnel",
-        "--no-autoupdate",
-        "--url",
-        APP_URL,
-    ]
     with TUNNEL_LOG.open("w") as log:
         tunnel = subprocess.Popen(
-            [*command, "--allowed-mail", allowed_email],
+            [
+                CLOUDFLARED,
+                "tunnel",
+                "--no-autoupdate",
+                "--url",
+                APP_URL,
+                "--allowed-mail",
+                allowed_email,
+            ],
             stdout=log,
             stderr=subprocess.STDOUT,
             start_new_session=True,
