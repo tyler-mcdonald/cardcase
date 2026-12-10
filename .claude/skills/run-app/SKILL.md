@@ -19,7 +19,7 @@ argument-hint: "[local|docker|preview]"
 3. Start it
    - `preview`:
      - Push the branch, since the preview serves what's on GitHub.
-     - Start the `preview.yml` workflow on the branch with `~/.claude/skills/shared/github_ops.py start-workflow`, passing `minutes` if the user asked for a length (30 by default, at most 60).
+     - From that directory, run `python3 scripts/preview.py start [minutes]`, passing minutes only if the user asked for a length (30 by default, at most 60). It prints the run's link.
      - Give the user the run's link, where the preview's link shows once the app is ready.
      - Code edits don't reach a running preview. After pushing more changes, start the workflow again: it stops the branch's previous preview.
    - `docker`:
@@ -34,6 +34,6 @@ argument-hint: "[local|docker|preview]"
 
 4. Stop it
    - When the user is done:
-     - `preview`: cancel the run with `~/.claude/skills/shared/github_ops.py cancel-run`.
+     - `preview`: from that directory, run `python3 scripts/preview.py stop`.
      - `docker`: run `make down`. It keeps the database; `make reset` also wipes it.
      - `local`: stop both background processes. Leave the Postgres container running.
