@@ -9,7 +9,12 @@ function hasBrandfetchClientId(mode: string): boolean {
   );
 }
 
-/** Dev server options that serve the API on the app's own address, when API_PROXY_TARGET is set. */
+/**
+ * Dev server options that serve the API on the app's own address, when API_PROXY_TARGET is set.
+ *
+ * For the branch preview workflow, which exposes only the dev server through a
+ * Cloudflare quick tunnel: proxying the API lets the browser reach both through that one address.
+ */
 function apiProxyServer(): UserConfig["server"] {
   const target = process.env.API_PROXY_TARGET;
   if (!target) return {};
