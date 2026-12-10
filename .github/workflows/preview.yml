@@ -44,7 +44,8 @@ jobs:
           curl -fsSL -o /usr/local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
           chmod +x /usr/local/bin/cloudflared
           cloudflared --version
-          if ! cloudflared tunnel --help | grep -q -- --allowed-mail; then
+          help=$(cloudflared tunnel --help)
+          if ! grep -q -- --allowed-mail <<< "$help"; then
             echo "::error::this cloudflared has no --allowed-mail flag; refusing to open an unprotected tunnel"
             exit 1
           fi
@@ -52,8 +53,11 @@ jobs:
       - name: Open the tunnel
         run: |
           cloudflared tunnel --no-autoupdate --url http://localhost:3000 --allowed-mail "$ALLOWED_EMAIL" > tunnel.log 2>&1 &
+          pid=$!
+          url=
           for _ in $(seq 1 60); do
-            url=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' tunnel.log | head -1 || true)
+            kill -0 "$pid" 2>/dev/null || break
+            url=$(grep -oE '\| +https://[a-z0-9-]+\.trycloudflare\.com' tunnel.log | grep -oE 'https://.*' | head -1 || true)
             [ -n "$url" ] && break
             sleep 1
           done

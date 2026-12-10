@@ -1,7 +1,7 @@
 import Cookies from "js-cookie";
 import { ApiError } from "./errors";
 
-const API_URL = import.meta.env.VITE_API_URL || window.location.origin;
+const API_URL = import.meta.env.VITE_API_URL ?? window.location.origin;
 const LOAD_TIMEOUT_MS = 15_000;
 
 function requestFailed(cause: unknown) {
