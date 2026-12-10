@@ -28,8 +28,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the inputs
-        run: python3 scripts/preview.py check-inputs "$ALLOWED_EMAIL" "$PREVIEW_MINUTES"
+      - name: Validate inputs
+        run: python3 scripts/preview.py validate-inputs "$ALLOWED_EMAIL" "$PREVIEW_MINUTES"
 
       - name: Install cloudflared
         run: python3 scripts/preview.py install-cloudflared
@@ -40,8 +40,8 @@ jobs:
       - name: Start the app
         run: $COMPOSE up -d --build --wait
 
-      - name: Show the link
-        run: python3 scripts/preview.py show-link "$PREVIEW_URL" "$PREVIEW_MINUTES"
+      - name: Print the preview link
+        run: python3 scripts/preview.py print-preview-link "$PREVIEW_URL" "$PREVIEW_MINUTES"
 
       - name: Serve the preview
         run: sleep $((PREVIEW_MINUTES * 60))

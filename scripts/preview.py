@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, NoReturn
@@ -97,7 +98,7 @@ def append_line(env_file: str, line: str) -> None:
         f.write(f"{line}\n")
 
 
-def check_inputs(allowed_email: str, minutes: str) -> None:
+def validate_inputs(allowed_email: str, minutes: str) -> None:
     """Stop unless the inputs are usable, and pass the minutes on as a plain number."""
     if not allowed_email:
         fail("PREVIEW_ALLOWED_EMAIL is not set; refusing to open an unprotected tunnel")
@@ -148,7 +149,7 @@ def open_tunnel(allowed_email: str) -> None:
     fail("the tunnel did not report its URL")
 
 
-def show_link(url: str, minutes: str) -> None:
+def print_preview_link(url: str, minutes: str) -> None:
     """Show the preview's link on the run's page, with when it stops."""
     stop_at = (datetime.now(UTC) + timedelta(minutes=int(minutes))).strftime("%H:%M")
     print(f"::notice title=Preview ready::{url} (stops at {stop_at} UTC)")
@@ -160,35 +161,29 @@ def show_link(url: str, minutes: str) -> None:
     )
 
 
+def add_command(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+    func: Callable[..., None],
+    *arguments: str,
+) -> argparse.ArgumentParser:
+    """Add a subcommand, named after func, that calls it with the given arguments."""
+    command = commands.add_parser(func.__name__.replace("_", "-"), help=func.__doc__)
+    for argument in arguments:
+        command.add_argument(argument)
+    command.set_defaults(func=func)
+    return command
+
+
 def parser() -> argparse.ArgumentParser:
     """The command-line parser: start and stop for people, the rest for the workflow."""
     p = argparse.ArgumentParser(description=__doc__)
     commands = p.add_subparsers(required=True)
-
-    sub = commands.add_parser("start", help=start.__doc__)
-    sub.add_argument("minutes", nargs="?")
-    sub.set_defaults(func=start)
-
-    sub = commands.add_parser("stop", help=stop.__doc__)
-    sub.set_defaults(func=stop)
-
-    sub = commands.add_parser("check-inputs", help=check_inputs.__doc__)
-    sub.add_argument("allowed_email")
-    sub.add_argument("minutes")
-    sub.set_defaults(func=check_inputs)
-
-    sub = commands.add_parser("install-cloudflared", help=install_cloudflared.__doc__)
-    sub.set_defaults(func=install_cloudflared)
-
-    sub = commands.add_parser("open-tunnel", help=open_tunnel.__doc__)
-    sub.add_argument("allowed_email")
-    sub.set_defaults(func=open_tunnel)
-
-    sub = commands.add_parser("show-link", help=show_link.__doc__)
-    sub.add_argument("url")
-    sub.add_argument("minutes")
-    sub.set_defaults(func=show_link)
-
+    add_command(commands, start).add_argument("minutes", nargs="?")
+    add_command(commands, stop)
+    add_command(commands, validate_inputs, "allowed_email", "minutes")
+    add_command(commands, install_cloudflared)
+    add_command(commands, open_tunnel, "allowed_email")
+    add_command(commands, print_preview_link, "url", "minutes")
     return p
 
 
