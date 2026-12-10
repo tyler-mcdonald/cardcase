@@ -14,14 +14,13 @@ argument-hint: "[local|docker|preview]"
 
 2. Pick the mode
    - `local`, `docker`, or `preview` given: use it.
-   - In a cloud session (`CLAUDE_CODE_REMOTE` is `true`): `preview`, since the user can't open an app running there.
    - No argument: `local` if ports 8000 and 3000 are both free (`lsof -i :8000 -i :3000` prints nothing); otherwise `docker`.
 
 3. Start it
    - `preview`:
      - Push the branch, since the preview serves what's on GitHub.
      - Start the `preview.yml` workflow on the branch with `~/.claude/skills/shared/github_ops.py start-workflow`, passing `minutes` if the user asked for a length (30 by default, at most 60).
-     - Hand the user the run's link, and tell them: the preview's link shows on the run's page once the app is ready, only the email in the `PREVIEW_ALLOWED_EMAIL` secret can open it, and it stops on its own after the minutes set.
+     - Give the user the run's link, where the preview's link shows once the app is ready.
      - Code edits don't reach a running preview. After pushing more changes, start the workflow again: it stops the branch's previous preview.
    - `docker`:
      - From that directory, run `make up` and hand the user the app URL it prints.
