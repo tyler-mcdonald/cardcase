@@ -21,7 +21,7 @@ export function renderWithProviders(
   });
 }
 
-/** Renders the app's routes at `route`, optionally inside `wrapper`. */
+/** Renders the app's routes at `route`, optionally inside `wrapper`; returns the router too. */
 export function renderApp({
   route = "/",
   wrapper: Wrapper = Fragment,
@@ -30,10 +30,11 @@ export function renderApp({
   wrapper?: ComponentType<{ children: ReactNode }>;
 } = {}) {
   const router = createMemoryRouter(routes, { initialEntries: [route] });
-  return render(
+  const result = render(
     <Wrapper>
       <RouterProvider router={router} />
     </Wrapper>,
     { wrapper: TestBaseProviders },
   );
+  return { ...result, router };
 }
