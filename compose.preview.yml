@@ -10,17 +10,11 @@ services:
 
   gate:
     image: caddy:2-alpine
-    entrypoint:
-      - sh
-      - -c
-      - >-
-        PREVIEW_PASSWORD_HASH="$$(printf '%s\n' "$$PREVIEW_PASSWORD" | caddy hash-password)"
-        && export PREVIEW_PASSWORD_HASH
-        && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    entrypoint: ["sh", "/preview/entrypoint.sh"]
     environment:
       PREVIEW_PASSWORD: ${PREVIEW_PASSWORD:?PREVIEW_PASSWORD must be set}
     volumes:
-      - ./preview.Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./preview:/preview:ro
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
