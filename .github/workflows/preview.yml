@@ -1,0 +1,53 @@
+name: Branch preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Minutes to keep the preview up (at most 60)
+        type: number
+        default: 30
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSE: docker compose --env-file backend/.env.example -f compose.yml -f compose.preview.yml
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      ALLOWED_EMAIL: ${{ secrets.PREVIEW_ALLOWED_EMAIL }}
+      PREVIEW_MINUTES: ${{ inputs.minutes }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate inputs
+        run: python3 scripts/preview.py validate-inputs "$ALLOWED_EMAIL" "$PREVIEW_MINUTES"
+
+      - name: Install cloudflared
+        run: python3 scripts/preview.py install-cloudflared
+
+      - name: Open the tunnel
+        run: python3 scripts/preview.py open-tunnel "$ALLOWED_EMAIL"
+
+      - name: Start the app
+        run: $COMPOSE up -d --build --wait
+
+      - name: Print the preview link
+        run: python3 scripts/preview.py print-preview-link "$PREVIEW_URL" "$PREVIEW_MINUTES"
+
+      - name: Serve the preview
+        run: sleep "${PREVIEW_MINUTES}m"
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          cat tunnel.log || true
+          $COMPOSE logs --tail 100 || true
