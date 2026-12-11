@@ -20,7 +20,7 @@ argument-hint: "[local|docker|preview]"
    - `preview`:
      - Push the branch, since the preview serves what's on GitHub.
      - From that directory, run `python3 scripts/preview.py start [minutes]`, passing minutes only if the user asked for a length (30 by default, at most 60). It prints the run's link.
-     - Give the user the run's link, where the preview's link shows once the app is ready. The preview asks for a username and password: `preview` and the repo's `PREVIEW_PASSWORD` secret.
+     - Give the user the run's link, where the preview's link shows once the app is ready.
      - Code edits don't reach a running preview. After pushing more changes, start the workflow again: it stops the branch's previous preview.
    - `docker`:
      - From that directory, run `make up` and hand the user the app URL it prints.
