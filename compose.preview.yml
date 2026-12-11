@@ -14,7 +14,7 @@ services:
       - sh
       - -c
       - >-
-        PREVIEW_PASSWORD_HASH="$$(caddy hash-password --plaintext "$$PREVIEW_PASSWORD")"
+        PREVIEW_PASSWORD_HASH="$$(printf '%s\n' "$$PREVIEW_PASSWORD" | caddy hash-password)"
         && export PREVIEW_PASSWORD_HASH
         && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     environment:
