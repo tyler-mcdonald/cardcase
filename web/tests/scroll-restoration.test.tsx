@@ -59,13 +59,10 @@ function clickNavLink(nav: Nav, name: string) {
   fireEvent.click(link!);
 }
 
-it.each<[Nav, () => void]>([
-  ["tab bar", mockMobileViewport],
-  ["header", () => {}],
-])(
+it.each<Nav>(["tab bar", "header"])(
   "keeps each tab's scroll position when switching through the %s",
-  async (nav, mockViewport) => {
-    mockViewport();
+  async (nav) => {
+    if (nav === "tab bar") mockMobileViewport();
     renderApp({ route: "/" });
     await screen.findByRole("heading", { level: 1, name: "Accounts" });
     scrollY = ACCOUNTS_POSITION;
