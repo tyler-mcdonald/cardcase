@@ -16,8 +16,8 @@ export function usePageParam() {
   const page = parsePage(searchParams.get("page"));
 
   function goToPage(nextPage: number) {
-    setSearchParams((current) => paramsForPage(current, nextPage));
     window.scrollTo({ top: 0 });
+    setSearchParams((current) => paramsForPage(current, nextPage));
   }
 
   // Swaps the current history entry for page 1, keeping every other param.
