@@ -109,8 +109,11 @@ def append_line(env_file: str, line: str) -> None:
 
 def validate_inputs(minutes: str) -> None:
     """Stop unless the inputs and the preview password are usable."""
-    if not os.environ.get("PREVIEW_PASSWORD"):
+    password = os.environ.get("PREVIEW_PASSWORD", "")
+    if not password:
         fail("PREVIEW_PASSWORD is not set; refusing to open an unprotected tunnel")
+    if "\n" in password or "\r" in password:
+        fail("PREVIEW_PASSWORD must be a single line; the gate would only use its first line")
     if not minutes.isdigit() or not 1 <= int(minutes) <= MAX_MINUTES:
         fail(f"minutes must be a whole number from 1 to {MAX_MINUTES}, got '{minutes}'")
 
