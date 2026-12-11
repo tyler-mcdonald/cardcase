@@ -18,7 +18,7 @@ RUNS = "repos/{owner}/{repo}/actions/runs"
 JOB_SECONDS = 60
 
 MAX_MINUTES = 60
-APP_URL = "http://localhost:3000"
+GATE_URL = "http://localhost:8080"
 CLOUDFLARED = Path("/usr/local/bin/cloudflared")
 CLOUDFLARED_URL = (
     "https://github.com/cloudflare/cloudflared/releases/latest/download/"
@@ -107,43 +107,30 @@ def append_line(env_file: str, line: str) -> None:
         f.write(f"{line}\n")
 
 
-def validate_inputs(allowed_email: str, minutes: str) -> None:
-    """Stop unless the inputs are usable."""
-    if not allowed_email:
-        fail("PREVIEW_ALLOWED_EMAIL is not set; refusing to open an unprotected tunnel")
+def validate_inputs(minutes: str) -> None:
+    """Stop unless the inputs and the preview password are usable."""
+    password = os.environ.get("PREVIEW_PASSWORD", "")
+    if not password:
+        fail("PREVIEW_PASSWORD is not set; refusing to open an unprotected tunnel")
+    if "\n" in password or "\r" in password:
+        fail("PREVIEW_PASSWORD must be a single line; the gate would only use its first line")
     if not minutes.isdigit() or not 1 <= int(minutes) <= MAX_MINUTES:
         fail(f"minutes must be a whole number from 1 to {MAX_MINUTES}, got '{minutes}'")
 
 
 def install_cloudflared() -> None:
-    """Install the latest cloudflared, stopping if it can't restrict access by email."""
+    """Install the latest cloudflared."""
     with urllib.request.urlopen(CLOUDFLARED_URL) as download:
         CLOUDFLARED.write_bytes(download.read())
     CLOUDFLARED.chmod(0o755)
     subprocess.run([CLOUDFLARED, "--version"], check=True)
-    usage = subprocess.run(
-        [CLOUDFLARED, "tunnel", "--help"], check=True, capture_output=True, text=True
-    ).stdout
-    if "--allowed-mail" not in usage:
-        fail(
-            "this cloudflared has no --allowed-mail flag; "
-            "refusing to open an unprotected tunnel"
-        )
 
 
-def open_tunnel(allowed_email: str) -> None:
-    """Open a quick tunnel to the app that only the email can use; pass its URL on."""
+def open_tunnel() -> None:
+    """Open a quick tunnel to the password gate in front of the app; pass its URL on."""
     with TUNNEL_LOG.open("w") as log:
         tunnel = subprocess.Popen(
-            [
-                CLOUDFLARED,
-                "tunnel",
-                "--no-autoupdate",
-                "--url",
-                APP_URL,
-                "--allowed-mail",
-                allowed_email,
-            ],
+            [CLOUDFLARED, "tunnel", "--no-autoupdate", "--url", GATE_URL],
             stdout=log,
             stderr=subprocess.STDOUT,
             start_new_session=True,
@@ -165,7 +152,7 @@ def print_preview_link(url: str, minutes: str) -> None:
     append_line(
         "GITHUB_STEP_SUMMARY",
         f"## Preview ready\n\n{url}\n\n"
-        f"Sign in with the allowed email to open it. "
+        f"Sign in as `preview` with the preview password to open it. "
         f"It stops at {stop_at} UTC, or when this run is cancelled.",
     )
 
@@ -189,9 +176,9 @@ def parser() -> argparse.ArgumentParser:
     commands = p.add_subparsers(required=True)
     add_command(commands, start).add_argument("minutes", nargs="?")
     add_command(commands, stop)
-    add_command(commands, validate_inputs, "allowed_email", "minutes")
+    add_command(commands, validate_inputs, "minutes")
     add_command(commands, install_cloudflared)
-    add_command(commands, open_tunnel, "allowed_email")
+    add_command(commands, open_tunnel)
     add_command(commands, print_preview_link, "url", "minutes")
     return p
 
