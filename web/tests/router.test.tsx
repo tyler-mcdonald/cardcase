@@ -1,9 +1,8 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import App from "@/App";
 import { useAuth } from "@/features/auth/use-auth";
 import { mockSignedInUser } from "@tests/features/auth/fixtures";
-import { renderWithProviders } from "@tests/render";
+import { renderApp } from "@tests/render";
 
 vi.mock("@/features/auth/use-auth", () => ({
   useAuth: vi.fn(),
@@ -26,15 +25,21 @@ beforeEach(() => {
 });
 
 it("routes /settings to the settings page", () => {
-  renderWithProviders(<App />, { route: "/settings" });
+  renderApp({ route: "/settings" });
 
   screen.getByRole("heading", { level: 1, name: "Settings" });
+});
+
+it("routes an unknown path to the not found page", () => {
+  renderApp({ route: "/does-not-exist" });
+
+  screen.getByRole("heading", { level: 1, name: "404: Not Found" });
 });
 
 it("redirects /settings to the login page when signed out", () => {
   vi.mocked(useAuth).mockReturnValue({ user: null });
 
-  renderWithProviders(<App />, { route: "/settings" });
+  renderApp({ route: "/settings" });
 
   screen.getByText("Login form");
   expect(screen.queryByRole("heading", { name: "Settings" })).toBeNull();
@@ -45,7 +50,7 @@ it.each(["/login", "/demo"])(
   (route) => {
     vi.mocked(useAuth).mockReturnValue({ user: null });
 
-    renderWithProviders(<App />, { route });
+    renderApp({ route });
 
     const footer = screen.getByRole("contentinfo");
     expect(footer.className).not.toContain("mantine-visible-from-sm");

@@ -10,13 +10,8 @@ function createTestQueryClient() {
   });
 }
 
-export function TestProviders({
-  children,
-  route = "/",
-}: {
-  children: ReactNode;
-  route?: string;
-}) {
+/** Wraps children in the app's providers, without a router. */
+export function TestBaseProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createTestQueryClient);
   return (
     <MantineProvider
@@ -25,9 +20,22 @@ export function TestProviders({
       env="test"
       withGlobalClasses={false}
     >
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
-      </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     </MantineProvider>
+  );
+}
+
+/** Wraps children in the app's providers and a router at `route`. */
+export function TestProviders({
+  children,
+  route = "/",
+}: {
+  children: ReactNode;
+  route?: string;
+}) {
+  return (
+    <TestBaseProviders>
+      <MemoryRouter initialEntries={[route]}>{children}</MemoryRouter>
+    </TestBaseProviders>
   );
 }
