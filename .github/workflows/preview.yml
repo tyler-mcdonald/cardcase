@@ -29,19 +29,19 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Validate inputs
-        run: python3 scripts/preview.py validate-inputs "$PREVIEW_MINUTES"
+        run: python3 preview/setup.py validate-inputs "$PREVIEW_MINUTES"
 
       - name: Install cloudflared
-        run: python3 scripts/preview.py install-cloudflared
+        run: python3 preview/setup.py install-cloudflared
 
       - name: Open the tunnel
-        run: python3 scripts/preview.py open-tunnel
+        run: python3 preview/setup.py open-tunnel
 
       - name: Start the app
         run: $COMPOSE up -d --build --wait
 
       - name: Print the preview link
-        run: python3 scripts/preview.py print-preview-link "$PREVIEW_URL" "$PREVIEW_MINUTES"
+        run: python3 preview/setup.py print-preview-link "$PREVIEW_URL" "$PREVIEW_MINUTES"
 
       - name: Serve the preview
         run: sleep "${PREVIEW_MINUTES}m"
