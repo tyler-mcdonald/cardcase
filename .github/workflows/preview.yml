@@ -23,19 +23,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 80
     env:
-      ALLOWED_EMAIL: ${{ secrets.PREVIEW_ALLOWED_EMAIL }}
+      PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
       PREVIEW_MINUTES: ${{ inputs.minutes }}
     steps:
       - uses: actions/checkout@v7
 
       - name: Validate inputs
-        run: python3 scripts/preview.py validate-inputs "$ALLOWED_EMAIL" "$PREVIEW_MINUTES"
+        run: python3 scripts/preview.py validate-inputs "$PREVIEW_MINUTES"
 
       - name: Install cloudflared
         run: python3 scripts/preview.py install-cloudflared
 
       - name: Open the tunnel
-        run: python3 scripts/preview.py open-tunnel "$ALLOWED_EMAIL"
+        run: python3 scripts/preview.py open-tunnel
 
       - name: Start the app
         run: $COMPOSE up -d --build --wait

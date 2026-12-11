@@ -7,3 +7,21 @@ services:
     environment:
       VITE_API_URL: ${PREVIEW_URL}
       API_PROXY_TARGET: http://backend:8000
+
+  gate:
+    image: caddy:2-alpine
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        PREVIEW_PASSWORD_HASH="$$(caddy hash-password --plaintext "$$PREVIEW_PASSWORD")"
+        && export PREVIEW_PASSWORD_HASH
+        && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    environment:
+      PREVIEW_PASSWORD: ${PREVIEW_PASSWORD:?PREVIEW_PASSWORD must be set}
+    volumes:
+      - ./preview.Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - web
