@@ -52,6 +52,22 @@ describe("DateField", () => {
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
+  it("clears a clearable field with its clear button on mobile", () => {
+    mockMobileViewport();
+    const { onChange } = renderField({ clearable: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear date" }));
+
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("shows no clear button on mobile when the field isn't clearable", () => {
+    mockMobileViewport();
+    renderField();
+
+    expect(screen.queryByRole("button", { name: "Clear date" })).toBeNull();
+  });
+
   it("keeps the label, required mark, description and error on mobile", () => {
     mockMobileViewport();
     const { input } = renderField({

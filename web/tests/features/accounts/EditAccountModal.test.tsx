@@ -350,9 +350,7 @@ describe("EditAccountModal", () => {
     mockedUpdateAccount.mockResolvedValueOnce(account);
     renderForm();
 
-    fireEvent.change(screen.getByLabelText(/expiration date/i), {
-      target: { value: "" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Clear date" }));
     submit();
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());

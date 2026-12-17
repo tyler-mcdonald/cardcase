@@ -1,11 +1,20 @@
-import { TextInput } from "@mantine/core";
+import { Input, TextInput } from "@mantine/core";
 import { DateInput, type DateInputProps } from "@mantine/dates";
 import type { ChangeEvent } from "react";
 import { DATE_DISPLAY_FORMAT } from "@/lib/constants";
 import { useIsMobile } from "@/lib/hooks/use-is-mobile";
 import classes from "./DateField.module.css";
 
-type DateFieldProps = Omit<DateInputProps, "value" | "onChange"> & {
+type DateFieldProps = Pick<
+  DateInputProps,
+  | "label"
+  | "required"
+  | "description"
+  | "error"
+  | "clearable"
+  | "onFocus"
+  | "onBlur"
+> & {
   value?: string | null;
   onChange?: (value: string | null) => void;
 };
@@ -23,6 +32,7 @@ function NativeDateField({
   required,
   description,
   error,
+  clearable,
   value,
   onChange,
   onFocus,
@@ -31,6 +41,11 @@ function NativeDateField({
   /** Reports the picked date, or null when cleared. */
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     onChange?.(event.currentTarget.value || null);
+  }
+
+  /** Empties the field. */
+  function handleClear() {
+    onChange?.(null);
   }
 
   return (
@@ -45,6 +60,11 @@ function NativeDateField({
       onChange={handleChange}
       onFocus={onFocus}
       onBlur={onBlur}
+      rightSection={
+        clearable && value ? (
+          <Input.ClearButton aria-label="Clear date" onClick={handleClear} />
+        ) : undefined
+      }
     />
   );
 }
