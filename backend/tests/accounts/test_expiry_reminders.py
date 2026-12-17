@@ -234,9 +234,9 @@ def test_sends_each_user_exactly_one_email(
 ) -> None:
     """Interleaved accounts of several users still yield one email per user."""
     assert send_expiry_reminders() == ReminderRun(sent=3, failed=0)
-    recipients = sorted(message.to[0] for message in mail.outbox)
+    recipients = sorted(message.to for message in mail.outbox)
     assert len(mail.outbox) == len(interleaved_due_accounts)
-    assert recipients == sorted(interleaved_due_accounts)
+    assert recipients == sorted([email] for email in interleaved_due_accounts)
 
 
 def test_each_email_lists_only_its_users_accounts(
@@ -247,6 +247,7 @@ def test_each_email_lists_only_its_users_accounts(
 
     send_expiry_reminders()
 
+    assert all(len(message.to) == 1 for message in mail.outbox)
     listed = {
         message.to[0]: {
             name for name in all_names if f"- {name} expires" in message.body
