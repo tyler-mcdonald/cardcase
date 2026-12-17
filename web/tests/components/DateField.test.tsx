@@ -4,6 +4,7 @@ import { DateField } from "@/components/DateField";
 import { renderWithProviders } from "@tests/render";
 import { mockMobileViewport } from "@tests/viewport";
 
+/** Renders a DateField and returns its input and change spy. */
 function renderField(props: Partial<Parameters<typeof DateField>[0]> = {}) {
   const onChange = vi.fn();
   renderWithProviders(
@@ -53,13 +54,12 @@ describe("DateField", () => {
 
   it("keeps the label, required mark, description and error on mobile", () => {
     mockMobileViewport();
-    renderField({
+    const { input } = renderField({
       required: true,
       description: "When it happened",
       error: "Date is required",
     });
 
-    const input = screen.getByLabelText<HTMLInputElement>(/^Date/);
     expect(input.required).toBe(true);
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("When it happened")).toBeTruthy();

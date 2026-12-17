@@ -1,6 +1,7 @@
 import { TextInput } from "@mantine/core";
 import { DateInput, type DateInputProps } from "@mantine/dates";
 import type { ChangeEvent } from "react";
+import { DATE_DISPLAY_FORMAT } from "@/lib/constants";
 import { useIsMobile } from "@/lib/hooks/use-is-mobile";
 import classes from "./DateField.module.css";
 
@@ -12,11 +13,8 @@ type DateFieldProps = Omit<DateInputProps, "value" | "onChange"> & {
 /** Date input that opens the device's native picker in the mobile layout. */
 export function DateField(props: DateFieldProps) {
   const isMobile = useIsMobile();
-  return isMobile ? (
-    <NativeDateField {...props} />
-  ) : (
-    <DateInput valueFormat="MMM D, YYYY" {...props} />
-  );
+  if (isMobile) return <NativeDateField {...props} />;
+  return <DateInput valueFormat={DATE_DISPLAY_FORMAT} {...props} />;
 }
 
 /** Native `type="date"` input with the standard field wrapper. */
@@ -30,6 +28,7 @@ function NativeDateField({
   onFocus,
   onBlur,
 }: DateFieldProps) {
+  /** Reports the picked date, or null when cleared. */
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     onChange?.(event.currentTarget.value || null);
   }
