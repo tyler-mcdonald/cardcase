@@ -212,6 +212,7 @@ def test_skips_users_whose_main_email_is_unverified_despite_another_verified(
 @pytest.fixture
 def interleaved_due_accounts(owner: User, other_user: User) -> dict[str, set[str]]:
     """Due accounts of three users, mixed in creation order and due date."""
+    _verify(other_user)
     third = _verify(User.objects.create_user(email="third@example.com"))
     for user, name, day in [
         (owner, "Owner March 10", 10),
