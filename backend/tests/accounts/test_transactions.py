@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from django.test import Client
 
-from accounts.models import Account, Transaction
+from accounts.models import MAX_TRANSACTION_AMOUNT, Account, Transaction
 from tests.accounts.client import delete, get, patch, post
 from tests.accounts.factories import create_account, create_transaction
 from tests.client import csrf_token
@@ -120,11 +120,11 @@ def test_create_transaction_at_max_amount_succeeds(
     response = post(
         auth_client,
         transaction_list_url(account),
-        {"amount": "99999999.99", "occurred_on": "2026-01-01"},
+        {"amount": str(MAX_TRANSACTION_AMOUNT), "occurred_on": "2026-01-01"},
     )
 
     assert response.status_code == 201
-    assert response.json()["amount"] == "99999999.99"
+    assert response.json()["amount"] == str(MAX_TRANSACTION_AMOUNT)
 
 
 @pytest.mark.django_db
