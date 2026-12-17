@@ -4,11 +4,13 @@ from decimal import Decimal
 import pytest
 from django.test import Client
 
-from accounts.models import Account, Transaction
+from accounts.models import MAX_TRANSACTION_AMOUNT, Account, Transaction
 from tests.accounts.client import delete, get, patch, post
 from tests.accounts.factories import create_account, create_transaction
 from tests.client import csrf_token
 from users.models import User
+
+INVALID_AMOUNTS = ["100000000.00", "-100000000.00", "1.001"]
 
 MALFORMED_IDS = [
     "not-a-uuid",
@@ -89,6 +91,58 @@ def test_create_transaction_validation_errors(
     response = post(auth_client, transaction_list_url(account), payload)
 
     assert response.status_code == 400
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("amount", INVALID_AMOUNTS)
+def test_create_transaction_rejects_invalid_amount(
+    auth_client: Client, user: User, amount: str
+) -> None:
+    account = create_account(user)
+
+    response = post(
+        auth_client,
+        transaction_list_url(account),
+        {"amount": amount, "occurred_on": "2026-01-01"},
+    )
+
+    assert response.status_code == 400
+    assert "amount" in response.json()
+    assert not Transaction.objects.filter(account=account).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("amount", INVALID_AMOUNTS)
+def test_update_transaction_rejects_invalid_amount(
+    auth_client: Client, user: User, amount: str
+) -> None:
+    account = create_account(user)
+    transaction = create_transaction(account, amount="10.00")
+
+    response = patch(
+        auth_client, transaction_detail_url(account, transaction), {"amount": amount}
+    )
+
+    assert response.status_code == 400
+    assert "amount" in response.json()
+    transaction.refresh_from_db()
+    assert transaction.amount == Decimal("10.00")
+
+
+@pytest.mark.django_db
+def test_create_transaction_at_max_amount_succeeds(
+    auth_client: Client, user: User
+) -> None:
+    account = create_account(user)
+
+    response = post(
+        auth_client,
+        transaction_list_url(account),
+        {"amount": str(MAX_TRANSACTION_AMOUNT), "occurred_on": "2026-01-01"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["amount"] == str(MAX_TRANSACTION_AMOUNT)
 
 
 @pytest.mark.django_db
