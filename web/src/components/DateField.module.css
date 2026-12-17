@@ -1,0 +1,7 @@
+.nativeInput {
+  text-align: start;
+}
+
+.nativeInput::-webkit-date-and-time-value {
+  text-align: start;
+}

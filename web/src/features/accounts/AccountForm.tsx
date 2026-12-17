@@ -7,9 +7,9 @@ import {
   Stack,
   TextInput,
 } from "@mantine/core";
-import { DateInput } from "@mantine/dates";
 import { isNotEmpty, useForm, type UseFormReturnType } from "@mantine/form";
 import { type FocusEvent, type ReactNode, useEffect, useState } from "react";
+import { DateField } from "@/components/DateField";
 import { FormError } from "@/components/FormError";
 import { MobileFormActions } from "@/components/MobileFormActions";
 import { MoneyInput } from "@/components/MoneyInput";
@@ -153,11 +153,10 @@ export function AccountForm({
           {...form.getInputProps("balance")}
         />
       )}
-      <DateInput
+      <DateField
         label="Expiration date"
         description="Optional — leave blank if it doesn't expire."
         clearable
-        valueFormat="MMM D, YYYY"
         {...form.getInputProps("expires_on")}
       />
       <TextInput

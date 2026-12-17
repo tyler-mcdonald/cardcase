@@ -7,8 +7,8 @@ import {
   Stack,
   TextInput,
 } from "@mantine/core";
-import { DateInput } from "@mantine/dates";
 import { useId } from "@mantine/hooks";
+import { DateField } from "@/components/DateField";
 import { FormError } from "@/components/FormError";
 import { MobileFormActions } from "@/components/MobileFormActions";
 import { MoneyInput } from "@/components/MoneyInput";
@@ -115,10 +115,9 @@ export function TransactionFormModal({
               <LockedAccountInput accountLabel={lockedAccountLabel} />
             </Input.Wrapper>
           )}
-          <DateInput
+          <DateField
             label="Date"
             required
-            valueFormat="MMM D, YYYY"
             {...form.getInputProps("occurredOn")}
           />
           <TextInput

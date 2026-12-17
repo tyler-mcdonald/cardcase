@@ -1,0 +1,68 @@
+import { fireEvent, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { DateField } from "@/components/DateField";
+import { renderWithProviders } from "@tests/render";
+import { mockMobileViewport } from "@tests/viewport";
+
+function renderField(props: Partial<Parameters<typeof DateField>[0]> = {}) {
+  const onChange = vi.fn();
+  renderWithProviders(
+    <DateField
+      label="Date"
+      value="2026-09-28"
+      onChange={onChange}
+      {...props}
+    />,
+  );
+  return { onChange, input: screen.getByLabelText<HTMLInputElement>(/^Date/) };
+}
+
+describe("DateField", () => {
+  it("shows a formatted calendar field on desktop", () => {
+    const { input } = renderField();
+
+    expect(input.type).not.toBe("date");
+    expect(input.value).toBe("Sep 28, 2026");
+  });
+
+  it("uses the native date input on mobile", () => {
+    mockMobileViewport();
+    const { input } = renderField();
+
+    expect(input.type).toBe("date");
+    expect(input.value).toBe("2026-09-28");
+  });
+
+  it("reports a picked date as a calendar date on mobile", () => {
+    mockMobileViewport();
+    const { input, onChange } = renderField();
+
+    fireEvent.change(input, { target: { value: "2026-10-01" } });
+
+    expect(onChange).toHaveBeenCalledWith("2026-10-01");
+  });
+
+  it("reports a cleared date as null on mobile", () => {
+    mockMobileViewport();
+    const { input, onChange } = renderField();
+
+    fireEvent.change(input, { target: { value: "" } });
+
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it("keeps the label, required mark, description and error on mobile", () => {
+    mockMobileViewport();
+    renderField({
+      required: true,
+      description: "When it happened",
+      error: "Date is required",
+    });
+
+    const input = screen.getByLabelText<HTMLInputElement>(/^Date/);
+    expect(input.required).toBe(true);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("When it happened")).toBeTruthy();
+    expect(screen.getByText("Date is required")).toBeTruthy();
+  });
+});

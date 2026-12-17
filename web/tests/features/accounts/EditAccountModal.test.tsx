@@ -327,6 +327,40 @@ describe("EditAccountModal", () => {
     });
   });
 
+  it("saves a date picked in the native date field on mobile", async () => {
+    mockMobileViewport();
+    mockedUpdateAccount.mockResolvedValueOnce(account);
+    renderForm();
+
+    const expiration =
+      screen.getByLabelText<HTMLInputElement>(/expiration date/i);
+    expect(expiration.type).toBe("date");
+    expect(expiration.value).toBe("2026-12-31");
+    fireEvent.change(expiration, { target: { value: "2027-01-15" } });
+    submit();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mockedUpdateAccount).toHaveBeenCalledWith("42", {
+      expires_on: "2027-01-15",
+    });
+  });
+
+  it("saves a cleared native date field on mobile as null", async () => {
+    mockMobileViewport();
+    mockedUpdateAccount.mockResolvedValueOnce(account);
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText(/expiration date/i), {
+      target: { value: "" },
+    });
+    submit();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mockedUpdateAccount).toHaveBeenCalledWith("42", {
+      expires_on: null,
+    });
+  });
+
   it("closes without saving when nothing changed", () => {
     renderForm();
 
