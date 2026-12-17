@@ -76,3 +76,26 @@ def test_patch_requires_authentication(client: Client) -> None:
     response = _patch_me(client, {"time_zone": "Europe/London"})
 
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("is_staff", True),
+        ("is_superuser", True),
+        ("is_demo", True),
+        ("email", "attacker@example.com"),
+        ("is_active", False),
+    ],
+)
+def test_patch_ignores_protected_fields(
+    auth_client: Client, user: User, field: str, value: object
+) -> None:
+    original = getattr(user, field)
+
+    response = _patch_me(auth_client, {"time_zone": "Europe/London", field: value})
+
+    assert response.status_code == 200
+    user.refresh_from_db()
+    assert user.time_zone == "Europe/London"
+    assert getattr(user, field) == original

@@ -223,6 +223,51 @@ def test_cannot_update_transaction_via_a_different_owned_account(
 
 
 @pytest.mark.django_db
+def test_create_transaction_ignores_account_in_body(
+    auth_client: Client, user: User, other_user: User
+) -> None:
+    account = create_account(user)
+    other_account = create_account(other_user)
+
+    response = post(
+        auth_client,
+        transaction_list_url(account),
+        {
+            "amount": "10.00",
+            "occurred_on": "2026-01-01",
+            "account": str(other_account.id),
+        },
+    )
+
+    assert response.status_code == 201
+    transaction = Transaction.objects.get(id=response.json()["id"])
+    assert transaction.account == account
+    assert not Transaction.objects.filter(account=other_account).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("target_owner", ["same_user", "other_user"])
+def test_update_transaction_ignores_account_in_body(
+    auth_client: Client, user: User, other_user: User, target_owner: str
+) -> None:
+    account = create_account(user, name="Mine")
+    owner = user if target_owner == "same_user" else other_user
+    target_account = create_account(owner, name="Target")
+    transaction = create_transaction(account)
+
+    response = patch(
+        auth_client,
+        transaction_detail_url(account, transaction),
+        {"description": "Moved?", "account": str(target_account.id)},
+    )
+
+    assert response.status_code == 200
+    transaction.refresh_from_db()
+    assert transaction.description == "Moved?"
+    assert transaction.account == account
+
+
+@pytest.mark.django_db
 def test_put_is_not_allowed(auth_client: Client, user: User) -> None:
     account = create_account(user)
     transaction = create_transaction(account)
