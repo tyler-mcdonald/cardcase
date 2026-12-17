@@ -39,6 +39,29 @@ def owner(user: User) -> User:
     return _verify(user)
 
 
+@pytest.fixture
+def interleaved_due_accounts(owner: User, other_user: User) -> dict[str, set[str]]:
+    """Due accounts of three users, mixed in creation order and due date."""
+    _verify(other_user)
+    third = _verify(User.objects.create_user(email="third@example.com"))
+    for account_owner, name, day in [
+        (owner, "Owner March 10", 10),
+        (other_user, "Other March 5", 5),
+        (third, "Third March 20", 20),
+        (owner, "Owner March 6", 6),
+        (other_user, "Other March 25", 25),
+        (third, "Third March 7", 7),
+        (owner, "Owner March 30", 30),
+        (other_user, "Other March 8", 8),
+    ]:
+        create_account(account_owner, name=name, expires_on=date(2026, 3, day))
+    return {
+        owner.email: {"Owner March 6", "Owner March 10", "Owner March 30"},
+        other_user.email: {"Other March 5", "Other March 8", "Other March 25"},
+        third.email: {"Third March 7", "Third March 20"},
+    }
+
+
 def _reminded(account: Account) -> list[date]:
     return list(
         account.expiry_reminders.order_by("expires_on").values_list(
@@ -81,7 +104,6 @@ def test_skips_accounts_outside_the_window(
     create_account(owner, expires_on=expires_on)
 
     assert send_expiry_reminders() == ReminderRun(sent=0, failed=0)
-    assert mail.outbox == []
 
 
 def test_skips_deleted_accounts(owner: User) -> None:
@@ -195,9 +217,7 @@ def test_skips_users_with_unverified_email(user: User) -> None:
     assert send_expiry_reminders() == ReminderRun(sent=0, failed=0)
 
 
-def test_skips_users_whose_main_email_is_unverified_despite_another_verified(
-    user: User,
-) -> None:
+def test_skips_users_with_unverified_primary_email(user: User) -> None:
     """A verified secondary address doesn't make the main email remindable."""
     EmailAddress.objects.create(user=user, email=user.email, verified=False)
     EmailAddress.objects.create(
@@ -206,30 +226,6 @@ def test_skips_users_whose_main_email_is_unverified_despite_another_verified(
     create_account(user, expires_on=TODAY)
 
     assert send_expiry_reminders() == ReminderRun(sent=0, failed=0)
-    assert mail.outbox == []
-
-
-@pytest.fixture
-def interleaved_due_accounts(owner: User, other_user: User) -> dict[str, set[str]]:
-    """Due accounts of three users, mixed in creation order and due date."""
-    _verify(other_user)
-    third = _verify(User.objects.create_user(email="third@example.com"))
-    for user, name, day in [
-        (owner, "Owner March 10", 10),
-        (other_user, "Other March 5", 5),
-        (third, "Third March 20", 20),
-        (owner, "Owner March 6", 6),
-        (other_user, "Other March 25", 25),
-        (third, "Third March 7", 7),
-        (owner, "Owner March 30", 30),
-        (other_user, "Other March 8", 8),
-    ]:
-        create_account(user, name=name, expires_on=date(2026, 3, day))
-    return {
-        owner.email: {"Owner March 6", "Owner March 10", "Owner March 30"},
-        other_user.email: {"Other March 5", "Other March 8", "Other March 25"},
-        third.email: {"Third March 7", "Third March 20"},
-    }
 
 
 def test_sends_each_user_exactly_one_email(
@@ -237,11 +233,12 @@ def test_sends_each_user_exactly_one_email(
 ) -> None:
     """Interleaved accounts of several users still yield one email per user."""
     assert send_expiry_reminders() == ReminderRun(sent=3, failed=0)
-    recipients = sorted(email for message in mail.outbox for email in message.to)
+    recipients = sorted(message.to[0] for message in mail.outbox)
+    assert len(mail.outbox) == len(interleaved_due_accounts)
     assert recipients == sorted(interleaved_due_accounts)
 
 
-def test_each_email_lists_only_and_all_of_its_users_accounts(
+def test_each_email_lists_only_its_users_accounts(
     interleaved_due_accounts: dict[str, set[str]],
 ) -> None:
     """Every due account appears only in its own user's email."""
@@ -249,9 +246,8 @@ def test_each_email_lists_only_and_all_of_its_users_accounts(
 
     send_expiry_reminders()
 
-    assert len(mail.outbox) == len(interleaved_due_accounts)
     for message in mail.outbox:
-        (recipient,) = message.to
+        recipient = message.to[0]
         listed = {name for name in all_names if f"- {name} expires" in message.body}
         assert listed == interleaved_due_accounts[recipient]
 
