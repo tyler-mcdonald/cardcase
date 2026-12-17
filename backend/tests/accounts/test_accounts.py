@@ -487,6 +487,84 @@ def test_cannot_delete_another_users_account(
     assert account.deleted_at is None
 
 
+@pytest.mark.django_db
+def test_create_account_ignores_user_in_body(
+    auth_client: Client, user: User, other_user: User
+) -> None:
+    response = post(
+        auth_client,
+        "/accounts",
+        {
+            "name": "Amazon",
+            "type": "gift_card",
+            "initial_balance": "0",
+            "user": str(other_user.id),
+        },
+    )
+
+    assert response.status_code == 201
+    assert Account.objects.get(id=response.json()["id"]).user == user
+    assert not Account.objects.filter(user=other_user).exists()
+
+
+@pytest.mark.django_db
+def test_update_account_ignores_user_in_body(
+    auth_client: Client, user: User, other_user: User
+) -> None:
+    account = create_account(user)
+
+    response = patch(
+        auth_client,
+        f"/accounts/{account.id}",
+        {"name": "Renamed", "user": str(other_user.id)},
+    )
+
+    assert response.status_code == 200
+    account.refresh_from_db()
+    assert account.name == "Renamed"
+    assert account.user == user
+
+
+@pytest.mark.django_db
+def test_cannot_update_soft_deleted_account(auth_client: Client, user: User) -> None:
+    account = create_account(user, name="Original")
+    account.soft_delete()
+
+    response = patch(auth_client, f"/accounts/{account.id}", {"name": "Edited"})
+
+    assert response.status_code == 404
+    account.refresh_from_db()
+    assert account.name == "Original"
+
+
+@pytest.mark.django_db
+def test_cannot_change_soft_deleted_account_balance(
+    auth_client: Client, user: User
+) -> None:
+    account = create_account(user)
+    account.soft_delete()
+
+    response = patch(auth_client, f"/accounts/{account.id}", {"balance": "50.00"})
+
+    assert response.status_code == 404
+    assert not Transaction.objects.filter(account=account).exists()
+
+
+@pytest.mark.django_db
+def test_cannot_delete_soft_deleted_account_again(
+    auth_client: Client, user: User
+) -> None:
+    account = create_account(user)
+    account.soft_delete()
+    deleted_at = account.deleted_at
+
+    response = delete(auth_client, f"/accounts/{account.id}")
+
+    assert response.status_code == 404
+    account.refresh_from_db()
+    assert account.deleted_at == deleted_at
+
+
 def test_post_without_csrf_token_is_rejected(client: Client, user: User) -> None:
     client.force_login(user)
 
