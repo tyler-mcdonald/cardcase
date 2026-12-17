@@ -65,7 +65,7 @@ def _send_reminder_to(user: User, accounts: list[Account]) -> bool:
 
 
 def _send_reminder_email(user: User, accounts: list[Account]) -> None:
-    """Email the user a reminder listing the accounts."""
+    """Email the user a reminder that lists the accounts."""
     context = _reminder_context(accounts)
     send_mail(
         subject=render_to_string(
