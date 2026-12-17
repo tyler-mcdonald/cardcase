@@ -104,6 +104,7 @@ def test_skips_accounts_outside_the_window(
     create_account(owner, expires_on=expires_on)
 
     assert send_expiry_reminders() == ReminderRun(sent=0, failed=0)
+    assert mail.outbox == []
 
 
 def test_skips_deleted_accounts(owner: User) -> None:
@@ -246,10 +247,13 @@ def test_each_email_lists_only_its_users_accounts(
 
     send_expiry_reminders()
 
-    for message in mail.outbox:
-        recipient = message.to[0]
-        listed = {name for name in all_names if f"- {name} expires" in message.body}
-        assert listed == interleaved_due_accounts[recipient]
+    listed = {
+        message.to[0]: {
+            name for name in all_names if f"- {name} expires" in message.body
+        }
+        for message in mail.outbox
+    }
+    assert listed == interleaved_due_accounts
 
 
 def test_failed_send_is_counted_and_does_not_stop_others(
