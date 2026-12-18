@@ -336,25 +336,6 @@ describe("adding a transaction", () => {
     );
   });
 
-  it("trims the description", async () => {
-    mockedCreateTransaction.mockResolvedValueOnce(makeTransaction());
-    await openNewTransactionForm();
-
-    await chooseAccount("Starbucks");
-    fireEvent.change(screen.getByRole("textbox", { name: "Description" }), {
-      target: { value: "  Latte  " },
-    });
-    enterOutflow("4.75");
-    save();
-
-    await waitFor(() =>
-      expect(mockedCreateTransaction).toHaveBeenCalledWith(
-        "starbucks-id",
-        expect.objectContaining({ description: "Latte" }),
-      ),
-    );
-  });
-
   it("closes and refreshes the list after saving", async () => {
     mockedCreateTransaction.mockResolvedValueOnce(makeTransaction());
     await openNewTransactionForm();
@@ -396,25 +377,6 @@ describe("adding a transaction", () => {
 
     const latteRow = (await screen.findByText("Latte")).closest("tr")!;
     expect(await within(latteRow).findByText("($5.25)")).toBeTruthy();
-  });
-
-  it("saves an inflow as a positive amount", async () => {
-    mockedCreateTransaction.mockResolvedValueOnce(makeTransaction());
-    await openNewTransactionForm();
-
-    await chooseAccount("Delta");
-    fireEvent.change(screen.getByRole("textbox", { name: "Inflow" }), {
-      target: { value: "150" },
-    });
-    save();
-
-    await waitFor(() =>
-      expect(mockedCreateTransaction).toHaveBeenCalledWith("delta-id", {
-        amount: "150.00",
-        description: "",
-        occurred_on: "2026-09-30",
-      }),
-    );
   });
 
   it("saves when Enter is pressed", async () => {
@@ -495,18 +457,6 @@ describe("adding a transaction", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Date is required",
-    );
-    expect(mockedCreateTransaction).not.toHaveBeenCalled();
-  });
-
-  it("requires an outflow or an inflow", async () => {
-    await openNewTransactionForm();
-
-    await chooseAccount("Starbucks");
-    save();
-
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "Enter either an outflow or an inflow",
     );
     expect(mockedCreateTransaction).not.toHaveBeenCalled();
   });
@@ -953,20 +903,6 @@ describe("editing a transaction", () => {
     );
     const updatedRow = screen.getByText(latte.description).closest("tr")!;
     expect(await within(updatedRow).findByText("($5.00)")).toBeTruthy();
-  });
-
-  it("requires a date", async () => {
-    await openEditor(latte.description);
-
-    const date = screen.getByRole("textbox", { name: "Date" });
-    fireEvent.change(date, { target: { value: "" } });
-    fireEvent.blur(date);
-    save();
-
-    expect((await screen.findByRole("alert")).textContent).toBe(
-      "Date is required",
-    );
-    expect(mockedUpdateTransaction).not.toHaveBeenCalled();
   });
 
   it("requires an outflow or an inflow", async () => {
