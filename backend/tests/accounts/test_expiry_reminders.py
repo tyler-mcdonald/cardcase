@@ -99,17 +99,9 @@ def test_skips_deleted_accounts(owner: User) -> None:
     assert send_expiry_reminders() == ReminderRun(sent=0, failed=0)
 
 
-def test_marks_every_reminded_account(owner: User) -> None:
-    create_account(owner, expires_on=TODAY)
-    create_account(owner, expires_on=date(2026, 3, 20))
-
-    send_expiry_reminders()
-
-    assert send_expiry_reminders() == ReminderRun(sent=0, failed=0)
-
-
 def test_reminds_once_per_expiry_date(owner: User) -> None:
     create_account(owner, expires_on=TODAY)
+    create_account(owner, expires_on=date(2026, 3, 20))
 
     send_expiry_reminders()
 
