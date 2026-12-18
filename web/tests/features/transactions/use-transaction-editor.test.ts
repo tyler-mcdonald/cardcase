@@ -28,7 +28,8 @@ describe("useTransactionEditor", () => {
     const { result } = renderEditor();
 
     expect(result.current).toMatchObject({
-      newRow: null,
+      newRowKey: undefined,
+      canEdit: true,
       newModal: null,
       editRow: null,
       editedTransaction: undefined,
@@ -41,7 +42,7 @@ describe("useTransactionEditor", () => {
 
     act(() => result.current.openNew());
 
-    expect(result.current.newRow).toMatchObject({ key: 1 });
+    expect(result.current.newRowKey).toBe(1);
     expect(result.current.newModal).toBeNull();
     expect(result.current.isEditingInRow).toBe(true);
   });
@@ -52,7 +53,7 @@ describe("useTransactionEditor", () => {
     act(() => result.current.openNew());
 
     expect(result.current.newModal).toMatchObject({ key: 1 });
-    expect(result.current.newRow).toBeNull();
+    expect(result.current.newRowKey).toBeUndefined();
     expect(result.current.isEditingInRow).toBe(false);
   });
 
@@ -62,7 +63,7 @@ describe("useTransactionEditor", () => {
     act(() => result.current.openNew());
     act(() => result.current.openNew());
 
-    expect(result.current.newRow).toMatchObject({ key: 2 });
+    expect(result.current.newRowKey).toBe(2);
   });
 
   it("opens a row for editing", () => {
@@ -113,7 +114,7 @@ describe("useTransactionEditor", () => {
     act(() => result.current.openNew());
     act(() => closeOld());
 
-    expect(result.current.newRow).toMatchObject({ key: 2 });
+    expect(result.current.newRowKey).toBe(2);
   });
 
   it("closes the editor when the account filter changes", () => {
@@ -122,7 +123,7 @@ describe("useTransactionEditor", () => {
     act(() => result.current.openNew());
     rerender({ ...defaultProps, accountFilter: "1" });
 
-    expect(result.current.newRow).toBeNull();
+    expect(result.current.newRowKey).toBeUndefined();
   });
 
   it("closes the editor when the edited row leaves the page", () => {
