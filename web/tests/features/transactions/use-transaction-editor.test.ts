@@ -4,25 +4,21 @@ import type { Transaction } from "@/features/transactions/types";
 import { useTransactionEditor } from "@/features/transactions/use-transaction-editor";
 import { makeTransaction } from "./factories";
 
-type Props = {
-  transactions: Transaction[] | undefined;
-  accountFilter: string | undefined;
-  isMobile: boolean;
-  isSaving: boolean;
-};
+type Props = Parameters<typeof useTransactionEditor>[0];
 
 const first = makeTransaction({ id: "1" });
 const second = makeTransaction({ id: "2" });
 
+const defaultProps: Props = {
+  transactions: [first, second],
+  accountFilter: undefined,
+  isMobile: false,
+  isSaving: false,
+};
+
 /** Renders the hook with defaults for a desktop page holding two transactions. */
 function renderEditor(overrides: Partial<Props> = {}) {
-  const initialProps: Props = {
-    transactions: [first, second],
-    accountFilter: undefined,
-    isMobile: false,
-    isSaving: false,
-    ...overrides,
-  };
+  const initialProps: Props = { ...defaultProps, ...overrides };
   return renderHook((props: Props) => useTransactionEditor(props), {
     initialProps,
   });
@@ -125,12 +121,7 @@ describe("useTransactionEditor", () => {
     const { result, rerender } = renderEditor();
 
     act(() => result.current.openNew());
-    rerender({
-      transactions: [first, second],
-      accountFilter: "1",
-      isMobile: false,
-      isSaving: false,
-    });
+    rerender({ ...defaultProps, accountFilter: "1" });
 
     expect(result.current.newRow).toBeNull();
   });
@@ -139,12 +130,7 @@ describe("useTransactionEditor", () => {
     const { result, rerender } = renderEditor();
 
     act(() => result.current.openEditRow({ id: "2", focusField: "outflow" }));
-    rerender({
-      transactions: [first],
-      accountFilter: undefined,
-      isMobile: false,
-      isSaving: false,
-    });
+    rerender({ ...defaultProps, transactions: [first] });
 
     expect(result.current.editRow).toBeNull();
   });
@@ -153,12 +139,7 @@ describe("useTransactionEditor", () => {
     const { result, rerender } = renderEditor();
 
     act(() => result.current.openEditRow({ id: "2", focusField: "outflow" }));
-    rerender({
-      transactions: undefined,
-      accountFilter: undefined,
-      isMobile: false,
-      isSaving: false,
-    });
+    rerender({ ...defaultProps, transactions: undefined });
 
     expect(result.current.editRow).toMatchObject({ id: "2" });
   });

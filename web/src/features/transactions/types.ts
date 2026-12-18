@@ -1,5 +1,6 @@
 import type { Account, AccountLabel } from "@/features/accounts/types";
 import type { PageParams } from "@/lib/api/types";
+import type { TransactionField } from "./transaction-form";
 
 export type Transaction = {
   id: string;
@@ -25,3 +26,5 @@ export type TransactionFilters = {
 };
 
 export type TransactionListParams = PageParams & TransactionFilters;
+
+export type EditTarget = { id: string; focusField: TransactionField };

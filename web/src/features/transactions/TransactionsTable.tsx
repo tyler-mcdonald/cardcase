@@ -8,7 +8,7 @@ import { EditTransactionRow } from "./EditTransactionRow";
 import classes from "./TransactionsTable.module.css";
 import { formatOutflowAndInflow } from "./format";
 import type { TransactionField } from "./transaction-form";
-import type { AccountLabelFor, Transaction } from "./types";
+import type { AccountLabelFor, EditTarget, Transaction } from "./types";
 
 function TransactionsTableFrame({ children }: { children: ReactNode }) {
   return (
@@ -31,8 +31,6 @@ function TransactionsTableFrame({ children }: { children: ReactNode }) {
     </Table>
   );
 }
-
-export type EditTarget = { id: string; focusField: TransactionField };
 
 function EditableCell({
   field,

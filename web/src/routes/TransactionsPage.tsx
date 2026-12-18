@@ -16,7 +16,6 @@ import {
   TransactionsListSkeleton,
 } from "@/features/transactions/TransactionsList";
 import {
-  type EditTarget,
   TransactionsTable,
   TransactionsTableSkeleton,
 } from "@/features/transactions/TransactionsTable";
@@ -26,9 +25,13 @@ import {
 } from "@/features/transactions/queries";
 import type {
   AccountLabelFor,
+  EditTarget,
   Transaction,
 } from "@/features/transactions/types";
-import { useTransactionEditor } from "@/features/transactions/use-transaction-editor";
+import {
+  type NewTransactionEditor,
+  useTransactionEditor,
+} from "@/features/transactions/use-transaction-editor";
 import { useTransactionFilters } from "@/features/transactions/use-transaction-filters";
 import { useIsMobile } from "@/lib/hooks/use-is-mobile";
 import { usePageParam } from "@/lib/hooks/use-page-param";
@@ -85,6 +88,7 @@ function EmptyTransactions({ filtered }: { filtered: boolean }) {
   );
 }
 
+/** The desktop transactions table, with its inline new and edit rows. */
 function DesktopTransactions({
   isPending,
   transactions,
@@ -99,7 +103,7 @@ function DesktopTransactions({
   transactions: Transaction[] | undefined;
   accountLabel: AccountLabelFor;
   editRow: EditTarget | null;
-  newRow: { key: number } | null;
+  newRow: NewTransactionEditor | null;
   filteredAccountId: string | undefined;
   onEdit?: (target: EditTarget) => void;
   onEditorClose: () => void;
@@ -199,6 +203,7 @@ export function TransactionsPage() {
   const transactions = isEmpty ? undefined : data?.items;
   const showList = isMobile && !editor.isEditingInRow;
 
+  /** Sets or clears the account filter. */
   function filterByAccount(accountId: string | null) {
     setFilters({ account: accountId ?? undefined });
   }

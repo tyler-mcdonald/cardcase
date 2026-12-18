@@ -1,8 +1,7 @@
 import { useState } from "react";
-import type { EditTarget } from "./TransactionsTable";
-import type { Transaction } from "./types";
+import type { EditTarget, Transaction } from "./types";
 
-type NewTransactionEditor = { kind: "new"; key: number; asModal: boolean };
+export type NewTransactionEditor = { kind: "new"; key: number; asModal: boolean };
 type EditTransactionRowEditor = { kind: "edit"; asModal: false } & EditTarget;
 type EditTransactionModalEditor = { kind: "edit"; asModal: true; id: string };
 type Editor =
@@ -29,11 +28,6 @@ function newTransactionEditor(
     return null;
   }
   return editor;
-}
-
-/** The row being edited inline, if any. */
-function editRowTarget(editor: Editor | null): EditTarget | null {
-  return editor?.kind === "edit" && !editor.asModal ? editor : null;
 }
 
 /** The transaction being edited in a modal, once it's on the loaded page. */
@@ -98,7 +92,7 @@ export function useTransactionEditor({
   return {
     newRow: newTransactionEditor(editor, { asModal: false }),
     newModal: newTransactionEditor(editor, { asModal: true }),
-    editRow: editRowTarget(editor),
+    editRow: editor?.kind === "edit" && !editor.asModal ? editor : null,
     editedTransaction: modalEditedTransaction(editor, transactions),
     isEditingInRow: editor !== null && !editor.asModal,
     openNew,
