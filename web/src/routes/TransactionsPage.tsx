@@ -28,10 +28,7 @@ import type {
   EditTarget,
   Transaction,
 } from "@/features/transactions/types";
-import {
-  type NewTransactionEditor,
-  useTransactionEditor,
-} from "@/features/transactions/use-transaction-editor";
+import { useTransactionEditor } from "@/features/transactions/use-transaction-editor";
 import { useTransactionFilters } from "@/features/transactions/use-transaction-filters";
 import { useIsMobile } from "@/lib/hooks/use-is-mobile";
 import { usePageParam } from "@/lib/hooks/use-page-param";
@@ -94,7 +91,7 @@ function DesktopTransactions({
   transactions,
   accountLabel,
   editRow,
-  newRow,
+  newRowKey,
   filteredAccountId,
   onEdit,
   onEditorClose,
@@ -103,7 +100,7 @@ function DesktopTransactions({
   transactions: Transaction[] | undefined;
   accountLabel: AccountLabelFor;
   editRow: EditTarget | null;
-  newRow: NewTransactionEditor | null;
+  newRowKey: number | undefined;
   filteredAccountId: string | undefined;
   onEdit?: (target: EditTarget) => void;
   onEditorClose: () => void;
@@ -122,9 +119,9 @@ function DesktopTransactions({
       onEdit={onEdit}
       onEditClose={onEditorClose}
       newRow={
-        newRow && (
+        newRowKey !== undefined && (
           <NewTransactionRow
-            key={newRow.key}
+            key={newRowKey}
             accountId={filteredAccountId}
             onClose={onEditorClose}
           />
@@ -199,7 +196,7 @@ export function TransactionsPage() {
     isAccountsPending,
     isSaving,
   });
-  const isEmpty = isPageEmpty(data?.items, editor.newRow !== null);
+  const isEmpty = isPageEmpty(data?.items, editor.newRowKey !== undefined);
   const transactions = isEmpty ? undefined : data?.items;
   const showList = isMobile && !editor.isEditingInRow;
 
@@ -262,9 +259,9 @@ export function TransactionsPage() {
           transactions={transactions}
           accountLabel={accountLabel}
           editRow={editor.editRow}
-          newRow={editor.newRow}
+          newRowKey={editor.newRowKey}
           filteredAccountId={filteredAccountId}
-          onEdit={isSaving ? undefined : editor.openEditRow}
+          onEdit={editor.canEdit ? editor.openEditRow : undefined}
           onEditorClose={editor.close}
         />
       )}

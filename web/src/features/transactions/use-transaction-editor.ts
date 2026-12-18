@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { EditTarget, Transaction } from "./types";
 
-export type NewTransactionEditor = {
+type NewTransactionEditor = {
   kind: "new";
   key: number;
   asModal: boolean;
@@ -32,6 +32,14 @@ function newTransactionEditor(
     return null;
   }
   return editor;
+}
+
+/** The inline edit target, if a row editor is open. */
+function editRowTarget(editor: Editor | null): EditTarget | null {
+  if (editor?.kind !== "edit" || editor.asModal) {
+    return null;
+  }
+  return { id: editor.id, focusField: editor.focusField };
 }
 
 /** The transaction being edited in a modal, once it's on the loaded page. */
@@ -69,6 +77,9 @@ export function useTransactionEditor({
 
   /** Opens a fresh new-transaction editor, as a modal on mobile. */
   function openNew() {
+    if (isSaving) {
+      return;
+    }
     setEditor((current) => ({
       kind: "new",
       key: current?.kind === "new" ? current.key + 1 : 1,
@@ -78,7 +89,9 @@ export function useTransactionEditor({
 
   /** Opens the inline editor on a table row. */
   function openEditRow(target: EditTarget) {
-    setEditor({ kind: "edit", asModal: false, ...target });
+    if (!isSaving) {
+      setEditor({ kind: "edit", asModal: false, ...target });
+    }
   }
 
   /** Opens the edit modal for a transaction, unless a save is in flight. */
@@ -94,9 +107,10 @@ export function useTransactionEditor({
   }
 
   return {
-    newRow: newTransactionEditor(editor, { asModal: false }),
+    newRowKey: newTransactionEditor(editor, { asModal: false })?.key,
+    canEdit: !isSaving,
     newModal: newTransactionEditor(editor, { asModal: true }),
-    editRow: editor?.kind === "edit" && !editor.asModal ? editor : null,
+    editRow: editRowTarget(editor),
     editedTransaction: modalEditedTransaction(editor, transactions),
     isEditingInRow: editor !== null && !editor.asModal,
     openNew,
