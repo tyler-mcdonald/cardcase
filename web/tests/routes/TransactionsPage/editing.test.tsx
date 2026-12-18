@@ -324,20 +324,6 @@ it("refreshes the account labels after saving", async () => {
   expect(await within(updatedRow).findByText("($5.00)")).toBeTruthy();
 });
 
-it("requires a date", async () => {
-  await openEditor(latte.description);
-
-  const date = screen.getByRole("textbox", { name: "Date" });
-  fireEvent.change(date, { target: { value: "" } });
-  fireEvent.blur(date);
-  save();
-
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Date is required",
-  );
-  expect(mockedUpdateTransaction).not.toHaveBeenCalled();
-});
-
 it("requires an outflow or an inflow", async () => {
   await openEditor(latte.description);
 

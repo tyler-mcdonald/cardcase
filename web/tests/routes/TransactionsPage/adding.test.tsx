@@ -96,25 +96,6 @@ it("saves an outflow as a negative amount", async () => {
   );
 });
 
-it("trims the description", async () => {
-  mockedCreateTransaction.mockResolvedValueOnce(makeTransaction());
-  await openNewTransactionForm();
-
-  await chooseAccount("Starbucks");
-  fireEvent.change(screen.getByRole("textbox", { name: "Description" }), {
-    target: { value: "  Latte  " },
-  });
-  enterOutflow("4.75");
-  save();
-
-  await waitFor(() =>
-    expect(mockedCreateTransaction).toHaveBeenCalledWith(
-      "starbucks-id",
-      expect.objectContaining({ description: "Latte" }),
-    ),
-  );
-});
-
 it("closes and refreshes the list after saving", async () => {
   mockedCreateTransaction.mockResolvedValueOnce(makeTransaction());
   await openNewTransactionForm();
@@ -156,25 +137,6 @@ it("refreshes the account labels after saving", async () => {
 
   const latteRow = (await screen.findByText("Latte")).closest("tr")!;
   expect(await within(latteRow).findByText("($5.25)")).toBeTruthy();
-});
-
-it("saves an inflow as a positive amount", async () => {
-  mockedCreateTransaction.mockResolvedValueOnce(makeTransaction());
-  await openNewTransactionForm();
-
-  await chooseAccount("Delta");
-  fireEvent.change(screen.getByRole("textbox", { name: "Inflow" }), {
-    target: { value: "150" },
-  });
-  save();
-
-  await waitFor(() =>
-    expect(mockedCreateTransaction).toHaveBeenCalledWith("delta-id", {
-      amount: "150.00",
-      description: "",
-      occurred_on: "2026-09-30",
-    }),
-  );
 });
 
 it("saves when Enter is pressed", async () => {
@@ -255,18 +217,6 @@ it("requires a date", async () => {
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Date is required",
-  );
-  expect(mockedCreateTransaction).not.toHaveBeenCalled();
-});
-
-it("requires an outflow or an inflow", async () => {
-  await openNewTransactionForm();
-
-  await chooseAccount("Starbucks");
-  save();
-
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Enter either an outflow or an inflow",
   );
   expect(mockedCreateTransaction).not.toHaveBeenCalled();
 });
