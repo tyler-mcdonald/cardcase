@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTransaction } from "@/features/transactions/api";
 import { ApiError, GENERIC_ERROR } from "@/lib/api/errors";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { makeTransaction } from "@tests/features/transactions/factories";
@@ -17,7 +18,6 @@ import {
   columnSpan,
   deltaAccount,
   finishOpeningClick,
-  mockedCreateTransaction,
   mockedListAllAccounts,
   mockedListTransactions,
   renderPage,
@@ -28,6 +28,8 @@ import {
 vi.mock("@/features/transactions/api");
 
 vi.mock("@/features/accounts/api");
+
+const mockedCreateTransaction = vi.mocked(createTransaction);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });

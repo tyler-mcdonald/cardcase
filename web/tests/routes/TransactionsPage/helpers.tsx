@@ -3,8 +3,6 @@ import { vi } from "vitest";
 import { TransactionsPage } from "@/routes/TransactionsPage";
 import { listAllAccounts } from "@/features/accounts/api";
 import {
-  createTransaction,
-  deleteTransaction,
   listTransactions,
   updateTransaction,
 } from "@/features/transactions/api";
@@ -13,9 +11,7 @@ import { makeTransaction } from "@tests/features/transactions/factories";
 import { renderWithProviders } from "@tests/render";
 
 export const mockedListTransactions = vi.mocked(listTransactions);
-export const mockedCreateTransaction = vi.mocked(createTransaction);
 export const mockedUpdateTransaction = vi.mocked(updateTransaction);
-export const mockedDeleteTransaction = vi.mocked(deleteTransaction);
 export const mockedListAllAccounts = vi.mocked(listAllAccounts);
 
 export const latte = makeTransaction({
@@ -67,13 +63,6 @@ export function clickOutside() {
 /** Lets the click that opened an editor finish, so a later click counts as outside it. */
 export async function finishOpeningClick() {
   await act(() => new Promise((resolve) => setTimeout(resolve)));
-}
-
-/** The table's column header texts. */
-export function columnHeaders() {
-  return screen
-    .getAllByRole("columnheader")
-    .map((header) => header.textContent);
 }
 
 /** The number of columns a table row's cells span. */

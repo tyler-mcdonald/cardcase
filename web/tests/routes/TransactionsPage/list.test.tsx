@@ -7,7 +7,6 @@ import { makePage } from "@tests/lib/api/factories";
 import { mockMobileViewport } from "@tests/viewport";
 import {
   COLUMN_HEADERS,
-  columnHeaders,
   columnSpan,
   latte,
   mockedListAllAccounts,
@@ -19,6 +18,13 @@ import {
 vi.mock("@/features/transactions/api");
 
 vi.mock("@/features/accounts/api");
+
+/** The table's column header texts. */
+function columnHeaders() {
+  return screen
+    .getAllByRole("columnheader")
+    .map((header) => header.textContent);
+}
 
 it("shows the transaction columns", async () => {
   mockedListTransactions.mockResolvedValueOnce(

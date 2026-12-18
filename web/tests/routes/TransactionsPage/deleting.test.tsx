@@ -1,12 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { deleteTransaction } from "@/features/transactions/api";
 import { ApiError, GENERIC_ERROR } from "@/lib/api/errors";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { makePage } from "@tests/lib/api/factories";
 import { mockMobileViewport } from "@tests/viewport";
 import {
   latte,
-  mockedDeleteTransaction,
   mockedListAllAccounts,
   mockedListTransactions,
   refund,
@@ -16,6 +16,8 @@ import {
 vi.mock("@/features/transactions/api");
 
 vi.mock("@/features/accounts/api");
+
+const mockedDeleteTransaction = vi.mocked(deleteTransaction);
 
 beforeEach(() => {
   mockedListTransactions.mockResolvedValue(makePage([latte, refund]));
