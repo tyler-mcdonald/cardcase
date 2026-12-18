@@ -6,18 +6,33 @@ from django.core.mail import EmailMessage
 from django.core.mail.backends.locmem import EmailBackend
 from django.test import Client
 
+from tests.client import ClientFactory
 from users.models import User
 
 
 @pytest.fixture
-def client() -> Client:
-    return Client(enforce_csrf_checks=True)
+def make_client() -> ClientFactory:
+    """Return a factory for test clients with their own sessions."""
+
+    def make(
+        *, csrf_checks: bool = True, headers: dict[str, str] | None = None
+    ) -> Client:
+        """Make a client, enforcing CSRF checks unless `csrf_checks` is False."""
+        return Client(enforce_csrf_checks=csrf_checks, headers=headers)
+
+    return make
 
 
 @pytest.fixture
-def other_client() -> Client:
+def client(make_client: ClientFactory) -> Client:
+    """A client that enforces CSRF checks."""
+    return make_client()
+
+
+@pytest.fixture
+def other_client(make_client: ClientFactory) -> Client:
     """A second client with its own session, for comparing independent requests."""
-    return Client(enforce_csrf_checks=True)
+    return make_client()
 
 
 @pytest.fixture(autouse=True)

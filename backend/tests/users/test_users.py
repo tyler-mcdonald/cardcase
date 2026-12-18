@@ -20,7 +20,7 @@ from tests.auth import (
     log_in_by_code,
     request_login_code,
 )
-from tests.client import ApiResponse, auth, get_session
+from tests.client import ApiResponse, ClientFactory, auth, get_session
 from users.checks import check_frontend_url_configured_for_signup
 from users.models import User
 from users.services import create_verified_user
@@ -183,7 +183,7 @@ def test_request_code_for_new_email_in_mixed_case_sends_welcome_code(
 
 
 def test_unverified_user_gets_login_code_email_when_signup_disabled(
-    client: Client, settings: Settings
+    client: Client, make_client: ClientFactory, settings: Settings
 ) -> None:
     """A pending signup that returns after signup is closed is sent an ordinary
     login code rather than a welcome to an account they can no longer create."""
@@ -191,7 +191,7 @@ def test_unverified_user_gets_login_code_email_when_signup_disabled(
     mail.outbox.clear()
     settings.ALLOW_SIGNUP = False
 
-    request_login_code(Client(), NEW_USER_EMAIL)
+    request_login_code(make_client(csrf_checks=False), NEW_USER_EMAIL)
 
     assert len(mail.outbox) == 1
     assert _is_login_code_email(mail.outbox[0])

@@ -33,7 +33,7 @@ from tests.accounts.urls import (
     transaction_list_url,
 )
 from tests.assertions import assert_constant_query_count, assert_two_pages, page_size
-from tests.client import API_BASE, csrf_token
+from tests.client import API_BASE, ClientFactory, csrf_token
 from tests.concurrency import send_concurrently
 from users.models import User
 
@@ -184,10 +184,12 @@ def test_create_account_at_limit_is_rejected(auth_client: Client, user: User) ->
 
 
 @pytest.mark.django_db(transaction=True)
-def test_concurrent_creates_do_not_exceed_limit(user: User) -> None:
+def test_concurrent_creates_do_not_exceed_limit(
+    make_client: ClientFactory, user: User
+) -> None:
     create_accounts(user, MAX_ACCOUNTS_PER_USER - 1)
 
-    responses = send_concurrently(user, [post_account, post_account])
+    responses = send_concurrently(make_client, user, [post_account, post_account])
 
     assert sorted(response.status_code for response in responses) == [201, 400]
     assert Account.objects.filter(user=user).count() == MAX_ACCOUNTS_PER_USER
@@ -789,11 +791,14 @@ def test_update_is_rolled_back_when_balance_adjustment_fails(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_concurrent_balance_updates_do_not_lose_an_update(user: User) -> None:
+def test_concurrent_balance_updates_do_not_lose_an_update(
+    make_client: ClientFactory, user: User
+) -> None:
     account = create_account(user)
     path = account_url(account.id)
 
     responses = send_concurrently(
+        make_client,
         user,
         [
             lambda client: patch(client, path, {"balance": "10.00"}),

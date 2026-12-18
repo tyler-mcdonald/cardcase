@@ -18,7 +18,7 @@ from demo.services import (
 )
 from tests.accounts.factories import create_account, create_transaction
 from tests.auth import request_login_code
-from tests.client import ApiResponse, api, get_session
+from tests.client import ApiResponse, ClientFactory, api, get_session
 from users.models import User
 from users.services import create_verified_user
 
@@ -114,20 +114,20 @@ def test_start_requires_csrf_token(client: Client) -> None:
     assert _demo_users() == []
 
 
-def test_start_is_throttled_per_ip() -> None:
+def test_start_is_throttled_per_ip(make_client: ClientFactory) -> None:
     for _ in range(DEMO_START_RATE_LIMIT):
-        assert _start(Client(enforce_csrf_checks=True)).status_code == 204
+        assert _start(make_client()).status_code == 204
 
-    response = _start(Client(enforce_csrf_checks=True))
+    response = _start(make_client())
 
     assert response.status_code == 429
     assert len(_demo_users()) == DEMO_START_RATE_LIMIT
 
 
-def test_start_is_throttled_per_true_client_ip() -> None:
+def test_start_is_throttled_per_true_client_ip(make_client: ClientFactory) -> None:
     def start_from(ip: str) -> ApiResponse:
-        client = Client(enforce_csrf_checks=True, HTTP_TRUE_CLIENT_IP=ip)
-        return _start(client)
+        """Start a demo from a client at `ip`."""
+        return _start(make_client(headers={"True-Client-IP": ip}))
 
     for _ in range(DEMO_START_RATE_LIMIT):
         assert start_from("203.0.113.1").status_code == 204
@@ -159,8 +159,10 @@ def test_session_reports_real_user_is_not_demo(auth_client: Client) -> None:
     assert get_session(auth_client).json()["data"]["user"]["is_demo"] is False
 
 
-def test_login_code_request_for_demo_user_sends_no_email(client: Client) -> None:
-    _start(Client(enforce_csrf_checks=True))
+def test_login_code_request_for_demo_user_sends_no_email(
+    client: Client, other_client: Client
+) -> None:
+    _start(other_client)
     [user] = _demo_users()
 
     request_login_code(client, user.email)

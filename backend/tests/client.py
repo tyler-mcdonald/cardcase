@@ -6,6 +6,14 @@ from django.db.models import Model
 from django.test import Client
 
 
+class ClientFactory(Protocol):
+    """Makes a test client, enforcing CSRF checks unless told not to."""
+
+    def __call__(
+        self, *, csrf_checks: bool = True, headers: dict[str, str] | None = None
+    ) -> Client: ...
+
+
 class ApiResponse(Protocol):
     """The parts of a test client response the API tests read."""
 
