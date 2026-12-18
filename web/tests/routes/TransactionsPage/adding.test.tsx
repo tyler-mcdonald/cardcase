@@ -235,6 +235,31 @@ it("shows an error and stays open when saving fails", async () => {
   expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
 });
 
+it("shows the API's validation errors in the row's error list", async () => {
+  mockedCreateTransaction.mockRejectedValueOnce(
+    new ApiError("Request failed (400)", {
+      status: 400,
+      body: {
+        amount: ["Ensure this value is less than or equal to 10000."],
+        non_field_errors: ["Account is closed."],
+      },
+    }),
+  );
+  await openNewTransactionForm();
+
+  await chooseAccount("Starbucks");
+  enterOutflow("5");
+  save();
+
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByText("Account is closed.")).toBeTruthy();
+  expect(
+    within(alert).getByText(
+      "Ensure this value is less than or equal to 10000.",
+    ),
+  ).toBeTruthy();
+});
+
 it("focuses the date when opened", async () => {
   await openNewTransactionForm();
 

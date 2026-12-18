@@ -1,5 +1,5 @@
 import { useForm } from "@mantine/form";
-import { apiErrorMessage } from "@/lib/api/errors";
+import { apiErrorMessages } from "@/lib/api/errors";
 import { toTwoDecimalString } from "@/lib/format";
 import {
   type ClosableMutation,
@@ -61,11 +61,11 @@ export function useTransactionForm({
     }
   }
 
-  const saveError = mutation.error ? apiErrorMessage(mutation.error) : null;
-  const errorMessages = Object.values(form.errors).map(String);
-  if (saveError) {
-    errorMessages.push(saveError);
-  }
+  const saveErrors = mutation.error ? apiErrorMessages(mutation.error) : [];
+  const errorMessages = [
+    ...Object.values(form.errors).map(String),
+    ...saveErrors,
+  ];
 
   return {
     form,
@@ -73,7 +73,7 @@ export function useTransactionForm({
     cancel,
     setAmount,
     formatAmount,
-    saveError,
+    saveErrors,
     errorMessages,
   };
 }

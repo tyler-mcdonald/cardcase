@@ -207,6 +207,67 @@ describe("CreateAccountModal", () => {
     ).toBe("true");
   });
 
+  it("shows the API's account limit error", async () => {
+    mockedCreateAccount.mockRejectedValueOnce(
+      new ApiError("Request failed (400)", {
+        status: 400,
+        body: { non_field_errors: ["You can only have up to 50 accounts."] },
+      }),
+    );
+    renderForm();
+
+    fireEvent.change(screen.getByRole("textbox", { name: /^name/i }), {
+      target: { value: "Starbucks" },
+    });
+    submit();
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "You can only have up to 50 accounts.",
+    );
+  });
+
+  it("shows the API's brand domain error under the name", async () => {
+    mockedCreateAccount.mockRejectedValueOnce(
+      new ApiError("Request failed (400)", {
+        status: 400,
+        body: { brand_domain: ["Enter a valid domain."] },
+      }),
+    );
+    renderForm();
+
+    fireEvent.change(screen.getByRole("textbox", { name: /^name/i }), {
+      target: { value: "Starbucks" },
+    });
+    submit();
+
+    expect(await screen.findByText("Enter a valid domain.")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("textbox", { name: /^name/i })
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows an API error for a field the form doesn't show", async () => {
+    mockedCreateAccount.mockRejectedValueOnce(
+      new ApiError("Request failed (400)", {
+        status: 400,
+        body: { currency: ["Not supported."] },
+      }),
+    );
+    renderForm();
+
+    fireEvent.change(screen.getByRole("textbox", { name: /^name/i }), {
+      target: { value: "Starbucks" },
+    });
+    submit();
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Not supported.",
+    );
+  });
+
   it("submits the expiration date as a calendar date", async () => {
     mockedCreateAccount.mockResolvedValueOnce(makeAccount());
     const { onCreated } = renderForm();

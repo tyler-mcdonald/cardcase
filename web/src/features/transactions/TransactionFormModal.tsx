@@ -54,7 +54,7 @@ export function TransactionFormModal({
   const [amountField, setAmountField] = useState(() =>
     initialAmountField(initialValues),
   );
-  const { form, save, cancel, setAmount, formatAmount, saveError } =
+  const { form, save, cancel, setAmount, formatAmount, saveErrors } =
     useTransactionForm({ initialValues, mutation, onSave, onClose });
 
   function changeAmountField(next: AmountField) {
@@ -125,7 +125,9 @@ export function TransactionFormModal({
             maxLength={1000}
             {...form.getInputProps("description")}
           />
-          {saveError && <FormError message={saveError} />}
+          {saveErrors.map((message) => (
+            <FormError key={message} message={message} />
+          ))}
         </Stack>
         {onDelete && (
           <Button
