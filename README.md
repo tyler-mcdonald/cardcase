@@ -62,3 +62,4 @@ To install a pre-commit hook that lints and formats staged files on each commit,
 ```
 uv run --project backend pre-commit install
 ```
+
