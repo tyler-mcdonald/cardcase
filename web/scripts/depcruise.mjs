@@ -1,8 +1,10 @@
 /**
  * The purpose of this script is to make the layering check fail when it checks
  * nothing. dependency-cruiser's own command reports success even when it checked
- * no files, which happens quietly when it can't read our TypeScript. On its own,
- * a broken check would look the same as a passing one.
+ * no files, which happened after we upgraded to TypeScript 7. This is why
+ * `pnpm-workspace.yaml` is necessary too: it gives dependency-cruiser TypeScript 6,
+ * which it can read, while the app keeps using TypeScript 7. On its own, a broken
+ * check would look the same as a passing one.
  */
 import { cruise, format } from "dependency-cruiser";
 import extractDepcruiseOptions from "dependency-cruiser/config-utl/extract-depcruise-options";
