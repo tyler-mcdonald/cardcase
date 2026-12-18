@@ -15,6 +15,7 @@ import {
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
 import { useClickOutside } from "@mantine/hooks";
+import { DATE_DISPLAY_FORMAT } from "@/lib/constants";
 import { MoneyInput } from "@/components/MoneyInput";
 import { AccountSelect } from "@/features/accounts/AccountSelect";
 import type { AccountLabel } from "@/features/accounts/types";
@@ -122,7 +123,7 @@ export function TransactionEditorRow({
             aria-label="Date"
             autoFocus={focusField === "occurredOn"}
             size="xs"
-            valueFormat="MMM D, YYYY"
+            valueFormat={DATE_DISPLAY_FORMAT}
             allowDeselect
             popoverProps={{
               withinPortal: false,

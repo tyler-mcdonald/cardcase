@@ -1607,7 +1607,7 @@ describe("adding a transaction on mobile", () => {
     await openNewTransactionForm();
 
     expect(form().getByLabelText<HTMLInputElement>(/^Date/).value).toBe(
-      "Sep 30, 2026",
+      "2026-09-30",
     );
     expect(form().queryByRole("button", { name: "Clear date" })).toBeNull();
   });
@@ -1763,7 +1763,7 @@ describe("the transactions list on mobile", () => {
       form().getByRole<HTMLInputElement>("radio", { name: "Outflow" }).checked,
     ).toBe(true);
     expect(form().getByLabelText<HTMLInputElement>(/^Date/).value).toBe(
-      "Sep 28, 2026",
+      "2026-09-28",
     );
     expect(
       form().getByRole<HTMLInputElement>("textbox", { name: "Description" })
@@ -1803,6 +1803,24 @@ describe("the transactions list on mobile", () => {
       ),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("sends a date picked in the native date field", async () => {
+    mockedUpdateTransaction.mockResolvedValueOnce(latte);
+    await openEditForm();
+
+    const date = form().getByLabelText<HTMLInputElement>(/^Date/);
+    expect(date.type).toBe("date");
+    fireEvent.change(date, { target: { value: "2026-09-25" } });
+    saveForm();
+
+    await waitFor(() =>
+      expect(mockedUpdateTransaction).toHaveBeenCalledWith(
+        latte.account.id,
+        latte.id,
+        { occurred_on: "2026-09-25" },
+      ),
+    );
   });
 
   it("sends switching outflow to inflow as a sign change", async () => {
