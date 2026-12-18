@@ -10,6 +10,7 @@ from accounts.models import Account, Transaction
 from tests.accounts.factories import create_account, create_transaction
 from tests.client import ApiResponse, api, get_session
 from users.models import User
+from users.services import add_verified_primary_email
 
 pytestmark = pytest.mark.django_db
 
@@ -19,9 +20,7 @@ def _delete_me(client: Client) -> ApiResponse:
 
 
 def _create_data(owner: User) -> None:
-    EmailAddress.objects.create(
-        user=owner, email=owner.email, verified=True, primary=True
-    )
+    add_verified_primary_email(owner)
     create_transaction(create_account(owner))
     deleted = create_account(owner, name="Old")
     create_transaction(deleted)

@@ -3,14 +3,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any
 
-from allauth.account.models import EmailAddress
 from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import Account, Transaction
 from users.models import User
+from users.services import create_verified_user, find_user_by_email
 
 GENERATED_SPENDS_PER_ACCOUNT = 17
 GENERATED_SPEND_CENTS_RANGE = (100, 2000)
@@ -42,7 +41,7 @@ class SeedResult:
 
 
 def get_or_create_seed_user(email: str) -> User:
-    return User.objects.filter(email=email).first() or create_verified_user(email)
+    return find_user_by_email(email) or create_verified_user(email)
 
 
 @transaction.atomic
@@ -121,9 +120,3 @@ def _random_spend(rng: random.Random, name: str) -> SeedTransaction:
     cents = rng.randint(*GENERATED_SPEND_CENTS_RANGE)
     days_ago = rng.randint(*GENERATED_SPEND_DAYS_AGO_RANGE)
     return SeedTransaction(str(-Decimal(cents) / 100), f"{name} purchase", days_ago)
-
-
-def create_verified_user(email: str, **extra_fields: Any) -> User:
-    user = User.objects.create_user(email, **extra_fields)
-    EmailAddress.objects.create(user=user, email=email, verified=True, primary=True)
-    return user

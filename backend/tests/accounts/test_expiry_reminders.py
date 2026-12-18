@@ -14,6 +14,7 @@ from accounts.models import Account
 from accounts.reminders import ReminderRun, send_expiry_reminders
 from tests.accounts.factories import create_account
 from users.models import User
+from users.services import add_verified_primary_email, create_verified_user
 
 pytestmark = pytest.mark.django_db
 
@@ -28,9 +29,7 @@ def _frozen_time() -> Iterator[None]:
 
 
 def _verify(user: User) -> User:
-    EmailAddress.objects.create(
-        user=user, email=user.email, verified=True, primary=True
-    )
+    add_verified_primary_email(user)
     return user
 
 
@@ -43,7 +42,7 @@ def owner(user: User) -> User:
 def interleaved_due_accounts(owner: User, other_user: User) -> dict[str, set[str]]:
     """Due accounts of three users, mixed in creation order and due date."""
     _verify(other_user)
-    third = _verify(User.objects.create_user(email="third@example.com"))
+    third = create_verified_user("third@example.com")
     for account_owner, name, day in [
         (owner, "Owner March 10", 10),
         (other_user, "Other March 5", 5),

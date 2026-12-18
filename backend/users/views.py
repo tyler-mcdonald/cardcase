@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 
 from users.models import User
 from users.serializers import UserSerializer
+from users.services import find_user_by_email
 
 
 class RequestLoginOrSignupCodeView(RequestLoginCodeView):  # type: ignore[misc]
@@ -35,18 +36,14 @@ class RequestLoginOrSignupCodeView(RequestLoginCodeView):  # type: ignore[misc]
 
 
 def _find_or_create_unverified_user(request: HttpRequest, email: str) -> User | None:
-    user = _find_user(email)
+    user = find_user_by_email(email)
     if user is not None:
         return user
     try:
         return _create_unverified_user(request, email)
     except IntegrityError:
         # A concurrent request created this user between the lookup and insert.
-        return _find_user(email)
-
-
-def _find_user(email: str) -> User | None:
-    return User.objects.filter(email__iexact=email).first()
+        return find_user_by_email(email)
 
 
 @transaction.atomic
