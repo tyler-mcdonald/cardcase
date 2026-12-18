@@ -1,12 +1,9 @@
-import threading
-import time
-from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any
 
 import pytest
 import time_machine
+from django.conf import settings
 from django.db import DatabaseError, connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
@@ -24,44 +21,11 @@ from tests.accounts.factories import (
     create_accounts,
     create_transaction,
 )
-from tests.client import ApiResponse, csrf_token
+from tests.client import csrf_token
+from tests.concurrency import send_concurrently
 from users.models import User
 
-SLOW_QUERY_SECONDS = 0.02
-
-
-def _slow_query(execute: Callable[..., Any], *args: Any) -> Any:
-    """Run a query after a short delay, so concurrent requests overlap."""
-    time.sleep(SLOW_QUERY_SECONDS)
-    return execute(*args)
-
-
-def send_concurrently(
-    user: User, requests: Sequence[Callable[[Client], ApiResponse]]
-) -> list[ApiResponse]:
-    """Send each request as the user from its own thread and DB connection at once."""
-    clients = [Client(enforce_csrf_checks=True) for _ in requests]
-    for client in clients:
-        client.force_login(user)
-        csrf_token(client)
-    barrier = threading.Barrier(len(requests))
-    responses: list[ApiResponse | None] = [None] * len(requests)
-
-    def send(index: int) -> None:
-        """Wait for the other threads, then send this thread's request."""
-        try:
-            with connection.execute_wrapper(_slow_query):
-                barrier.wait()
-                responses[index] = requests[index](clients[index])
-        finally:
-            connection.close()
-
-    threads = [threading.Thread(target=send, args=(i,)) for i in range(len(requests))]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    return [response for response in responses if response is not None]
+DEFAULT_PAGE_SIZE = settings.REST_FRAMEWORK["PAGE_SIZE"]
 
 
 @pytest.mark.django_db
@@ -662,12 +626,12 @@ def test_list_page_size_at_limit_returns_all_accounts(
 @pytest.mark.parametrize(
     ("page_size", "expected_results"),
     [
-        ("", 50),
+        ("", DEFAULT_PAGE_SIZE),
         ("2", 2),
         ("1000", MAX_ACCOUNTS_PER_USER),
-        ("0", 50),
-        ("-1", 50),
-        ("abc", 50),
+        ("0", DEFAULT_PAGE_SIZE),
+        ("-1", DEFAULT_PAGE_SIZE),
+        ("abc", DEFAULT_PAGE_SIZE),
     ],
 )
 def test_list_page_size(
