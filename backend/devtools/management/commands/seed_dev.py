@@ -5,8 +5,8 @@ from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from demo.seed_data import seed_accounts_and_transactions
 from devtools.dataset import DEV_DATASET, GENERATED_SPENDS_PER_ACCOUNT
-from devtools.services import get_or_create_seed_user
 from users.models import User
+from users.services import create_verified_user, find_user_by_email
 
 
 class Command(BaseCommand):
@@ -20,7 +20,7 @@ class Command(BaseCommand):
             raise CommandError("seed_dev only runs with DEBUG enabled.")
 
         email = User.objects.normalize_email(options["email"])
-        user = get_or_create_seed_user(email)
+        user = find_user_by_email(email) or create_verified_user(email)
         result = seed_accounts_and_transactions(
             user, DEV_DATASET, generated_spends=GENERATED_SPENDS_PER_ACCOUNT
         )
