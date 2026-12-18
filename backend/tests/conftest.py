@@ -60,9 +60,10 @@ def auth_client(client: Client, user: User) -> Client:
 def fail_email_send(monkeypatch: pytest.MonkeyPatch) -> Callable[[str | None], None]:
     """Return a function that makes sends to `recipient`, or every send, fail."""
 
+    original = EmailBackend.send_messages
+
     def fail_sends_to(recipient: str | None = None) -> None:
         """Make sends to `recipient`, or every send when it is None, raise."""
-        original = EmailBackend.send_messages
 
         def send(self: EmailBackend, messages: Sequence[EmailMessage]) -> int:
             """Raise if a message goes to `recipient`, otherwise send as usual."""

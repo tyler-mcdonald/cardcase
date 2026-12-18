@@ -1,17 +1,11 @@
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any
 
-from django.conf import settings
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 
-from tests.client import api, results
-
-
-def page_size() -> int:
-    """The API's default page size."""
-    return cast(int, settings.REST_FRAMEWORK["PAGE_SIZE"])
+from tests.client import api, page_size, results
 
 
 def _page_2_path(path: str) -> str:
@@ -40,12 +34,12 @@ def assert_two_pages(client: Client, path: str, total: int) -> list[dict[str, An
 
 
 def assert_constant_query_count(
-    request: Callable[[], object], add_rows: Callable[[], object]
+    make_request: Callable[[], object], add_rows: Callable[[], object]
 ) -> None:
-    """Assert `request` runs as many queries after `add_rows` as before it."""
+    """Assert `make_request` runs as many queries after `add_rows` as before it."""
     with CaptureQueriesContext(connection) as before:
-        request()
+        make_request()
     add_rows()
     with CaptureQueriesContext(connection) as after:
-        request()
+        make_request()
     assert len(after) == len(before)

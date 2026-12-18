@@ -9,8 +9,8 @@ from tests.accounts.factories import (
     create_transactions,
 )
 from tests.accounts.urls import TRANSACTIONS_URL
-from tests.assertions import assert_constant_query_count, assert_two_pages, page_size
-from tests.client import ids, result_ids, results
+from tests.assertions import assert_constant_query_count, assert_two_pages
+from tests.client import ids, page_size, result_ids, results
 from users.models import User
 
 pytestmark = pytest.mark.django_db

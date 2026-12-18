@@ -32,8 +32,8 @@ from tests.accounts.urls import (
     transaction_detail_url,
     transaction_list_url,
 )
-from tests.assertions import assert_constant_query_count, assert_two_pages, page_size
-from tests.client import API_BASE, ClientFactory, csrf_token
+from tests.assertions import assert_constant_query_count, assert_two_pages
+from tests.client import API_BASE, ClientFactory, csrf_token, page_size
 from tests.concurrency import send_concurrently
 from users.models import User
 
@@ -778,8 +778,9 @@ def test_update_balance_saves_other_fields_together(
     assert response.json()["balance"] == "10.00"
 
 
+@pytest.mark.usefixtures("fail_transaction_create")
 def test_update_is_rolled_back_when_balance_adjustment_fails(
-    auth_client: Client, user: User, fail_transaction_create: None
+    auth_client: Client, user: User
 ) -> None:
     account = create_account(user, name="Amazon")
 

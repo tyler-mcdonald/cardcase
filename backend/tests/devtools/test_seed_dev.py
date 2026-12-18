@@ -5,7 +5,7 @@ from pytest_django import Settings
 
 from accounts.models import Account, Transaction
 from devtools.dataset import DEV_DATASET
-from tests.assertions import page_size
+from tests.client import page_size
 from tests.auth import log_in_by_code
 from tests.client import get_session
 from users.models import User

@@ -6,7 +6,7 @@ from accounts.models import Transaction
 
 @pytest.fixture
 def fail_transaction_create(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make every transaction write raise a database error."""
+    """Make creating a transaction raise a database error."""
 
     def fail(*args: object, **kwargs: object) -> None:
         """Raise a database error."""

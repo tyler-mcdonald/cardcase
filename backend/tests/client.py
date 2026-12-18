@@ -2,8 +2,14 @@ import json
 from functools import partial
 from typing import Any, Protocol, cast
 
+from django.conf import settings
 from django.db.models import Model
 from django.test import Client
+
+
+def page_size() -> int:
+    """The API's default page size."""
+    return cast(int, settings.REST_FRAMEWORK["PAGE_SIZE"])
 
 
 class ClientFactory(Protocol):
