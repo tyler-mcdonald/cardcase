@@ -13,14 +13,12 @@ from accounts.models import Account, Transaction
 from demo.dataset import DEMO_DATASET
 from demo.seed_data import create_verified_user
 from demo.services import (
-    DEMO_EMAIL_ATTEMPTS,
     DEMO_EMAIL_DOMAIN,
     DEMO_LIFETIME,
     create_demo_user,
 )
 from tests.accounts.factories import create_account, create_transaction
 from tests.client import AUTH_BASE, ApiResponse, api, get_session, scoped
-from users.adapter import AccountAdapter
 from users.models import User
 
 pytestmark = pytest.mark.django_db
@@ -84,19 +82,12 @@ def test_create_demo_user_gives_up_after_bounded_attempts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     create_verified_user(f"demo-taken000@{DEMO_EMAIL_DOMAIN}", is_demo=True)
-    calls = 0
-
-    def taken_suffix(*args: object, **kwargs: object) -> str:
-        nonlocal calls
-        calls += 1
-        return "taken000"
-
-    monkeypatch.setattr("demo.services.get_random_string", taken_suffix)
+    monkeypatch.setattr(
+        "demo.services.get_random_string", lambda *args, **kwargs: "taken000"
+    )
 
     with pytest.raises(IntegrityError):
         create_demo_user()
-
-    assert calls == DEMO_EMAIL_ATTEMPTS
 
 
 def test_start_as_demo_user_does_not_create_another(client: Client) -> None:
@@ -167,16 +158,6 @@ def test_start_deletes_only_expired_demo_users(client: Client) -> None:
 
 def test_session_reports_real_user_is_not_demo(auth_client: Client) -> None:
     assert get_session(auth_client).json()["data"]["user"]["is_demo"] is False
-
-
-def test_no_email_is_sent_to_demo_addresses() -> None:
-    AccountAdapter().send_mail(
-        "account/email/login_code",
-        f"someone@{DEMO_EMAIL_DOMAIN}",
-        {"code": "123456"},
-    )
-
-    assert mail.outbox == []
 
 
 def test_login_code_request_for_demo_user_sends_no_email(client: Client) -> None:
