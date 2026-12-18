@@ -11,6 +11,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from users.models import User
 from users.services import add_verified_primary_email, find_user_by_email
 
 
@@ -36,8 +37,7 @@ class Command(BaseCommand):
                     stdout=self.stdout,
                     stderr=self.stderr,
                 )
-                user = find_user_by_email(email)
-                assert user is not None
+                user = User.objects.get(email__iexact=email)
                 user.set_unusable_password()
                 user.save(update_fields=["password"])
                 add_verified_primary_email(user)
