@@ -68,10 +68,12 @@ def test_check_passes_when_debug_signup_disabled_or_frontend_url_configured(
 
 
 def _logout(client: Client) -> ApiResponse:
+    """Log the client out."""
     return auth.delete(client, "/auth/session")
 
 
 def _resend_code(client: Client) -> ApiResponse:
+    """Ask for the login code to be resent."""
     return auth.post(client, "/auth/code/resend", {})
 
 
@@ -81,26 +83,32 @@ def _email_contains_login_code(message: EmailMessage) -> bool:
 
 
 def _is_welcome_email(message: EmailMessage) -> bool:
+    """Whether the email is the welcome email."""
     return message.subject == WELCOME_EMAIL_SUBJECT
 
 
 def _is_login_code_email(message: EmailMessage) -> bool:
+    """Whether the email is a login code email."""
     return message.subject == LOGIN_CODE_EMAIL_SUBJECT
 
 
 def _signup(client: Client, email: str, **extra: Any) -> ApiResponse:
+    """Sign up `email`, with any extra fields."""
     return auth.post(client, "/auth/signup", {"email": email, **extra})
 
 
 def _verify_email(client: Client, key: str) -> ApiResponse:
+    """Verify an email with the given key."""
     return auth.post(client, "/auth/email/verify", {"key": key})
 
 
 def _resend_email_verification(client: Client) -> ApiResponse:
+    """Ask for the verification email to be resent."""
     return auth.post(client, "/auth/email/verify/resend", {})
 
 
 def _signup_and_verify(client: Client, email: str) -> ApiResponse:
+    """Sign up `email` and verify it with the emailed key."""
     _signup(client, email)
     return _verify_email(client, code_from_last_email(SIGNUP_CODE_PATTERN))
 
