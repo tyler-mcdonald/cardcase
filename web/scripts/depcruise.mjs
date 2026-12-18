@@ -1,12 +1,8 @@
 /**
- * Runs the dependency-cruiser layering check on the given paths (`src` from the
- * `depcruise` script, the staged files from lint-staged).
- *
- * Wraps dependency-cruiser's API instead of calling its `depcruise` CLI because the
- * CLI exits successfully when it checks no modules at all. That happens silently when
- * it can't parse TypeScript, e.g. on a TypeScript version it doesn't support, so the
- * check would pass without checking anything. This script fails in that case and
- * otherwise reports and exits like the CLI with `--output-type err-long`.
+ * The purpose of this script is to make the layering check fail when it checks
+ * nothing. dependency-cruiser's own command reports success even when it checked
+ * no files, which happens quietly when it can't read our TypeScript. On its own,
+ * a broken check would look the same as a passing one.
  */
 import { cruise, format } from "dependency-cruiser";
 import extractDepcruiseOptions from "dependency-cruiser/config-utl/extract-depcruise-options";
