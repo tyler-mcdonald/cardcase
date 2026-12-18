@@ -1,18 +1,25 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAccount, updateAccount } from "@/features/accounts/api";
 import { EditAccountModal } from "@/features/accounts/EditAccountModal";
 import type { Account } from "@/features/accounts/types";
+import { searchBrands } from "@/features/brands/api";
 import { ApiError, GENERIC_ERROR } from "@/lib/api/errors";
 import { renderWithProviders } from "@tests/render";
-import { pickBrand, stubBrandSearch } from "@tests/features/brands/search";
+import { enableBrandSearch, pickBrand } from "@tests/features/brands/search";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { mockMobileViewport } from "@tests/viewport";
 
 vi.mock("@/features/accounts/api");
+vi.mock("@/features/brands/api");
 
 const mockedUpdateAccount = vi.mocked(updateAccount);
 const mockedDeleteAccount = vi.mocked(deleteAccount);
+const mockedSearchBrands = vi.mocked(searchBrands);
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const account = makeAccount({
   id: "42",
@@ -281,7 +288,11 @@ describe("EditAccountModal", () => {
   });
 
   it("saves a newly picked brand", async () => {
-    stubBrandSearch([{ name: "Delta Air Lines", domain: "delta.com" }]);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    enableBrandSearch();
+    mockedSearchBrands.mockResolvedValue([
+      { name: "Delta Air Lines", domain: "delta.com" },
+    ]);
     mockedUpdateAccount.mockResolvedValueOnce(account);
     renderForm();
 

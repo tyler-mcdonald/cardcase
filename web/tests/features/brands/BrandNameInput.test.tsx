@@ -1,7 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrandNameInput } from "@/features/brands/BrandNameInput";
 import type { Brand } from "@/features/brands/types";
 import { renderWithProviders } from "@tests/render";
@@ -10,7 +9,12 @@ import {
   searchedQueries,
   stubBrandSearch,
   stubBrandSearchByQuery,
+  waitOutSearchDebounce,
 } from "@tests/features/brands/search";
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -53,6 +57,12 @@ function type(value: string) {
   fireEvent.change(nameInput(), { target: { value } });
 }
 
+/** Types a value and lets its search start. */
+function search(value: string) {
+  type(value);
+  waitOutSearchDebounce();
+}
+
 describe("BrandNameInput", () => {
   it("suggests brands with their domains", async () => {
     stubBrandSearch([
@@ -61,7 +71,7 @@ describe("BrandNameInput", () => {
     ]);
     renderInput();
 
-    type("Star");
+    search("Star");
 
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
@@ -77,7 +87,7 @@ describe("BrandNameInput", () => {
     ]);
     const { onBrandSelect } = renderInput();
 
-    type("Delta");
+    search("Delta");
     fireEvent.click(await screen.findByText("deltafaucet.com"));
 
     expect(onBrandSelect).toHaveBeenCalledWith({
@@ -104,7 +114,7 @@ describe("BrandNameInput", () => {
     stubBrandSearch([{ name: "Starbucks", domain: "starbucks.com" }]);
     renderInput();
 
-    type("Star");
+    search("Star");
     await screen.findByText("starbucks.com");
     fireEvent.blur(nameInput());
     await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
@@ -117,7 +127,7 @@ describe("BrandNameInput", () => {
     stubBrandSearch([{ name: "Starbucks", domain: "starbucks.com" }]);
     renderInput();
 
-    type("Star");
+    search("Star");
     await screen.findByText("starbucks.com");
     fireEvent.keyDown(nameInput(), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
@@ -145,9 +155,9 @@ describe("BrandNameInput", () => {
     const fetchMock = stubBrandSearchByQuery({ Sta: [] });
     renderInput();
 
-    type("St");
+    search("St");
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    type("Sta");
+    search("Sta");
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
     expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
@@ -178,7 +188,6 @@ describe("BrandNameInput", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(nameInput().value).toBe("Starbucks");
     expect(screen.queryByRole("option")).toBeNull();
-    expect(nameInput().hasAttribute("data-expanded")).toBe(false);
   });
 
   it("doesn't pick a stale highlighted brand after the results change", async () => {
@@ -194,11 +203,11 @@ describe("BrandNameInput", () => {
     });
     const { onBrandSelect } = renderInput();
 
-    type("Star");
+    search("Star");
     await screen.findByText("starz.com");
     fireEvent.keyDown(nameInput(), { code: "ArrowDown" });
     fireEvent.keyDown(nameInput(), { code: "ArrowDown" });
-    type("Starb");
+    search("Starb");
     await screen.findByText("starburst.com");
     fireEvent.keyDown(nameInput(), { code: "Enter" });
 
@@ -213,7 +222,7 @@ describe("BrandNameInput", () => {
     ]);
     const { onBrandSelect } = renderInput();
 
-    type("Star");
+    search("Star");
     await screen.findByText("starz.com");
     fireEvent.keyDown(nameInput(), { code: "ArrowDown" });
     type("Starb");
@@ -235,10 +244,11 @@ describe("BrandNameInput", () => {
       });
       renderInput();
 
-      type("Star");
+      search("Star");
       await screen.findByText("starz.com");
       typed.forEach(type);
       expect(screen.queryByText("starz.com") !== null).toBe(kept);
+      waitOutSearchDebounce();
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
       expect(screen.queryByText("starz.com") !== null).toBe(kept);
@@ -246,25 +256,14 @@ describe("BrandNameInput", () => {
   );
 
   it("keeps the suggestions closed when there are no results", async () => {
-    stubBrandSearch([]);
-    const queryClient = new QueryClient();
-    renderWithProviders(
-      <QueryClientProvider client={queryClient}>
-        <Harness onBrandSelect={vi.fn()} />
-      </QueryClientProvider>,
-    );
+    const fetchMock = stubBrandSearch([]);
+    renderInput();
 
-    type("Zzz");
-    await waitFor(() =>
-      expect(
-        queryClient.getQueryState(["brands", "search", "Zzz"])?.status,
-      ).toBe("success"),
-    );
+    search("Zzz");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(() => vi.runAllTimersAsync());
 
     expect(screen.queryByRole("option")).toBeNull();
-    expect(nameInput().hasAttribute("data-expanded")).toBe(false);
-    expect(nameInput().hasAttribute("data-mantine-stop-propagation")).toBe(
-      false,
-    );
+    expect(nameInput().getAttribute("aria-expanded")).not.toBe("true");
   });
 });

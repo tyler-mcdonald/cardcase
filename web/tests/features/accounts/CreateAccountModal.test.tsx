@@ -1,16 +1,23 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAccount } from "@/features/accounts/api";
 import { CreateAccountModal } from "@/features/accounts/CreateAccountModal";
+import { searchBrands } from "@/features/brands/api";
 import { ApiError, GENERIC_ERROR } from "@/lib/api/errors";
 import { renderWithProviders } from "@tests/render";
-import { pickBrand, stubBrandSearch } from "@tests/features/brands/search";
+import { enableBrandSearch, pickBrand } from "@tests/features/brands/search";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { mockMobileViewport } from "@tests/viewport";
 
 vi.mock("@/features/accounts/api");
+vi.mock("@/features/brands/api");
 
 const mockedCreateAccount = vi.mocked(createAccount);
+const mockedSearchBrands = vi.mocked(searchBrands);
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 function renderForm() {
   const onCreated = vi.fn();
@@ -55,7 +62,11 @@ describe("CreateAccountModal", () => {
   });
 
   it("links the picked brand", async () => {
-    stubBrandSearch([{ name: "Starbucks", domain: "starbucks.com" }]);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    enableBrandSearch();
+    mockedSearchBrands.mockResolvedValue([
+      { name: "Starbucks", domain: "starbucks.com" },
+    ]);
     mockedCreateAccount.mockResolvedValueOnce(makeAccount());
     const { onCreated } = renderForm();
 
@@ -70,7 +81,11 @@ describe("CreateAccountModal", () => {
   });
 
   it("unlinks the brand when the name is typed over", async () => {
-    stubBrandSearch([{ name: "Starbucks", domain: "starbucks.com" }]);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    enableBrandSearch();
+    mockedSearchBrands.mockResolvedValue([
+      { name: "Starbucks", domain: "starbucks.com" },
+    ]);
     mockedCreateAccount.mockResolvedValueOnce(makeAccount());
     const { onCreated } = renderForm();
 
