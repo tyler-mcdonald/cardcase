@@ -11,15 +11,11 @@ from django.utils import timezone
 
 from accounts.models import Account, Transaction
 from demo.dataset import DEMO_DATASET
-from demo.services import (
-    DEMO_EMAIL_DOMAIN,
-    DEMO_LIFETIME,
-    create_demo_user,
-)
+from demo.services import DEMO_LIFETIME, create_demo_user
 from tests.accounts.factories import create_account, create_transaction
 from tests.auth import request_login_code
 from tests.client import ApiResponse, api, get_session
-from users.models import User
+from users.models import DEMO_EMAIL_DOMAIN, User
 from users.services import create_verified_user
 
 pytestmark = pytest.mark.django_db

@@ -8,10 +8,9 @@ from django.utils.crypto import get_random_string
 
 from demo.dataset import DEMO_DATASET
 from demo.seed_data import seed_accounts_and_transactions
-from users.models import User
+from users.models import DEMO_EMAIL_DOMAIN, User
 from users.services import create_verified_user
 
-DEMO_EMAIL_DOMAIN = "demo.invalid"
 DEMO_EMAIL_SUFFIX_CHARS = string.ascii_lowercase + string.digits
 DEMO_EMAIL_ATTEMPTS = 5
 DEMO_LIFETIME = timedelta(hours=24)
