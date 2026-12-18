@@ -4,7 +4,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { render } from "@testing-library/react";
+import { render, renderHook } from "@testing-library/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { routes } from "@/router";
 import { TestBaseProviders, TestProviders } from "@tests/TestProviders";
@@ -37,4 +38,12 @@ export function renderApp({
     { wrapper: TestBaseProviders },
   );
   return { ...result, router };
+}
+
+/** Renders a hook alongside the query client it uses. */
+export function renderWithQueryClient<T>(useHook: () => T) {
+  return renderHook(
+    () => ({ hook: useHook(), queryClient: useQueryClient() }),
+    { wrapper: TestProviders },
+  );
 }

@@ -3,11 +3,14 @@ import {
   queryOptions,
   useMutation,
   useQueryClient,
-  type QueryClient,
 } from "@tanstack/react-query";
-import { invalidateTransactionsAndAccounts } from "@/features/transactions/queries";
 import { ignoreNotFound } from "@/lib/api/errors";
 import { toPage } from "@/lib/api/pagination";
+import {
+  ACCOUNTS_QUERY_KEY,
+  invalidateAccountsAndTransactions,
+  TRANSACTIONS_QUERY_KEY,
+} from "@/lib/api/query-keys";
 import {
   createAccount,
   deleteAccount,
@@ -16,12 +19,6 @@ import {
   updateAccount,
 } from "./api";
 import type { AccountUpdate } from "./types";
-
-const ACCOUNTS_QUERY_KEY = ["accounts"] as const;
-
-function invalidateAccounts(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY });
-}
 
 export function accountsQuery(page: number) {
   return queryOptions({
@@ -42,7 +39,7 @@ export function useCreateAccount() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createAccount,
-    onSuccess: () => invalidateAccounts(queryClient),
+    onSuccess: () => invalidateAccountsAndTransactions(queryClient),
   });
 }
 
@@ -51,7 +48,7 @@ export function useUpdateAccount() {
   return useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: AccountUpdate }) =>
       updateAccount(id, changes),
-    onSettled: () => invalidateTransactionsAndAccounts(queryClient),
+    onSettled: () => invalidateAccountsAndTransactions(queryClient),
   });
 }
 
@@ -60,7 +57,11 @@ export function useDeleteAccount() {
   return useMutation({
     mutationFn: (id: string) => ignoreNotFound(deleteAccount(id)),
     onSettled: () => {
-      void invalidateAccounts(queryClient);
+      queryClient.removeQueries({
+        queryKey: TRANSACTIONS_QUERY_KEY,
+        type: "inactive",
+      });
+      void invalidateAccountsAndTransactions(queryClient);
     },
   });
 }

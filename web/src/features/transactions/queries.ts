@@ -4,10 +4,13 @@ import {
   useIsMutating,
   useMutation,
   useQueryClient,
-  type QueryClient,
 } from "@tanstack/react-query";
 import { ignoreNotFound } from "@/lib/api/errors";
 import { toPage } from "@/lib/api/pagination";
+import {
+  invalidateAccountsAndTransactions,
+  TRANSACTIONS_QUERY_KEY,
+} from "@/lib/api/query-keys";
 import {
   createTransaction,
   deleteTransaction,
@@ -20,8 +23,6 @@ import type {
   TransactionUpdate,
 } from "./types";
 
-const TRANSACTIONS_QUERY_KEY = ["transactions"] as const;
-const ACCOUNTS_QUERY_KEY = ["accounts"] as const;
 const CREATE_TRANSACTION_MUTATION_KEY = [
   ...TRANSACTIONS_QUERY_KEY,
   "create",
@@ -34,13 +35,6 @@ const DELETE_TRANSACTION_MUTATION_KEY = [
   ...TRANSACTIONS_QUERY_KEY,
   "delete",
 ] as const;
-
-export function invalidateTransactionsAndAccounts(queryClient: QueryClient) {
-  return Promise.all([
-    queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY }),
-    queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY }),
-  ]);
-}
 
 export function transactionsQuery(params: TransactionListParams) {
   return queryOptions({
@@ -61,7 +55,7 @@ export function useCreateTransaction() {
       accountId: string;
       input: TransactionInput;
     }) => createTransaction(accountId, input),
-    onSuccess: () => invalidateTransactionsAndAccounts(queryClient),
+    onSuccess: () => invalidateAccountsAndTransactions(queryClient),
   });
 }
 
@@ -78,7 +72,7 @@ export function useUpdateTransaction() {
       id: string;
       changes: TransactionUpdate;
     }) => updateTransaction(accountId, id, changes),
-    onSuccess: () => invalidateTransactionsAndAccounts(queryClient),
+    onSuccess: () => invalidateAccountsAndTransactions(queryClient),
   });
 }
 
@@ -88,7 +82,7 @@ export function useDeleteTransaction() {
     mutationKey: DELETE_TRANSACTION_MUTATION_KEY,
     mutationFn: ({ accountId, id }: { accountId: string; id: string }) =>
       ignoreNotFound(deleteTransaction(accountId, id)),
-    onSuccess: () => invalidateTransactionsAndAccounts(queryClient),
+    onSuccess: () => invalidateAccountsAndTransactions(queryClient),
   });
 }
 
