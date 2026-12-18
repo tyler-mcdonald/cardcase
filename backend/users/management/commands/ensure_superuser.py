@@ -11,6 +11,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from users.models import User
 from users.services import add_verified_primary_email, find_user_by_email
 
 
@@ -36,8 +37,12 @@ class Command(BaseCommand):
                     stdout=self.stdout,
                     stderr=self.stderr,
                 )
-                user = find_user_by_email(email)
-                assert user is not None
+                matches = list(User.objects.filter(email__iexact=email)[:2])
+                if len(matches) != 1:
+                    raise CommandError(
+                        f"Multiple users match {email} ignoring case; refusing to continue."
+                    )
+                user = matches[0]
                 user.set_unusable_password()
                 user.save(update_fields=["password"])
                 add_verified_primary_email(user)
