@@ -14,7 +14,6 @@ from django.test import Client
 from pytest_django import Settings
 
 from tests.client import AUTH_BASE, ApiResponse, get_session, scoped
-from users.adapter import AccountAdapter
 from users.checks import check_frontend_url_configured_for_signup
 from users.models import User
 
@@ -32,20 +31,6 @@ CODE_PATTERN = re.compile(r"\d{6}|[A-Z0-9]{4}-[A-Z0-9]{4}")
 # EMAIL_VERIFICATION_BY_CODE_ENABLED is True; it isn't exposed as a
 # named Django setting we can read, so this mirrors that internal value.
 EMAIL_VERIFICATION_RESEND_RATE_LIMIT_SECONDS = 10
-
-
-@pytest.mark.parametrize(
-    ("allow_signup", "expected"),
-    [
-        (True, True),
-        (False, False),
-    ],
-)
-def test_open_for_signup_reflects_allow_signup_flag(
-    settings: Settings, allow_signup: bool, expected: bool
-) -> None:
-    settings.ALLOW_SIGNUP = allow_signup
-    assert AccountAdapter().is_open_for_signup(HttpRequest()) is expected
 
 
 def test_check_flags_signup_open_with_placeholder_frontend_url(

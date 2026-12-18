@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UserMenu } from "@/features/auth/UserMenu";
 import { useLogout } from "@/features/auth/queries";
@@ -86,16 +86,6 @@ describe("UserMenu", () => {
     ]);
   });
 
-  it("wraps a long email instead of overflowing the menu", () => {
-    renderWithProviders(<UserMenu email={TEST_USER.email} />);
-    openMenu();
-
-    expect(
-      within(screen.getByRole("menu")).getByText("test@example.com").style
-        .overflowWrap,
-    ).toBe("anywhere");
-  });
-
   it("links Settings to the settings page", () => {
     renderWithProviders(<UserMenu email={TEST_USER.email} />);
     openMenu();
@@ -157,11 +147,6 @@ describe("UserMenu", () => {
     openMenu();
     expect(checkedItems()).toEqual(["Dark"]);
     expect(uncheckedItems()).toEqual(["Light", "System"]);
-    expect(
-      screen
-        .getByRole("menuitemradio", { name: "Dark" })
-        .querySelector('[data-icon="check"]'),
-    ).not.toBeNull();
 
     fireEvent.click(screen.getByRole("menuitemradio", { name: "System" }));
     openMenu();

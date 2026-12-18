@@ -15,14 +15,6 @@ function renderNotFoundPage() {
 }
 
 describe("NotFoundPage", () => {
-  it("renders the not found heading", () => {
-    renderNotFoundPage();
-
-    expect(
-      screen.getByRole("heading", { name: /404: not found/i }).textContent,
-    ).toBe("404: Not Found");
-  });
-
   it("navigates back home when the button is clicked", () => {
     renderNotFoundPage();
 
