@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { focusManager, QueryClient } from "@tanstack/react-query";
+import { focusManager } from "@tanstack/react-query";
 import { Link, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TransactionsPage } from "@/routes/TransactionsPage";
@@ -922,19 +922,37 @@ describe("editing a transaction", () => {
     );
   });
 
-  it("refreshes the accounts after saving", async () => {
+  it("refreshes the account labels after saving", async () => {
+    mockedListAllAccounts.mockResolvedValue(
+      makePage([
+        makeAccount({ id: "starbucks-id", name: "Starbucks", balance: "10" }),
+        makeAccount({ id: "other-id", name: "Starbucks", balance: "20" }),
+      ]),
+    );
     mockedUpdateTransaction.mockResolvedValueOnce(latte);
-    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
-    await openEditor(latte.description);
+    renderPage();
+    const latteRow = (await screen.findByText(latte.description)).closest(
+      "tr",
+    )!;
+    await within(latteRow).findByText("($10.00)");
+    fireEvent.click(within(latteRow).getByText(latte.description));
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Description" }), {
-      target: { value: "Mocha" },
+    fireEvent.change(screen.getByRole("textbox", { name: "Outflow" }), {
+      target: { value: "5.00" },
     });
+    mockedListAllAccounts.mockResolvedValue(
+      makePage([
+        makeAccount({ id: "starbucks-id", name: "Starbucks", balance: "5" }),
+        makeAccount({ id: "other-id", name: "Starbucks", balance: "20" }),
+      ]),
+    );
     save();
 
     await waitFor(() =>
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["accounts"] }),
+      expect(screen.queryByRole("button", { name: "Save" })).toBeNull(),
     );
+    const updatedRow = screen.getByText(latte.description).closest("tr")!;
+    expect(await within(updatedRow).findByText("($5.00)")).toBeTruthy();
   });
 
   it("requires a date", async () => {
@@ -1106,16 +1124,32 @@ describe("deleting a transaction", () => {
     expect(screen.getByText(refund.description)).toBeTruthy();
   });
 
-  it("refreshes the accounts after deleting", async () => {
+  it("refreshes the account labels after deleting", async () => {
+    mockedListAllAccounts.mockResolvedValue(
+      makePage([
+        makeAccount({ id: refund.account.id, name: "Amazon", balance: "10" }),
+        makeAccount({ id: "other-id", name: "Amazon", balance: "20" }),
+      ]),
+    );
     mockedDeleteTransaction.mockResolvedValueOnce(undefined);
-    const invalidate = vi.spyOn(QueryClient.prototype, "invalidateQueries");
     const dialog = await startDelete();
+    const refundRow = screen.getByText(refund.description).closest("tr")!;
+    await within(refundRow).findByText("($10.00)");
 
+    mockedListTransactions.mockResolvedValue(makePage([refund]));
+    mockedListAllAccounts.mockResolvedValue(
+      makePage([
+        makeAccount({ id: refund.account.id, name: "Amazon", balance: "15" }),
+        makeAccount({ id: "other-id", name: "Amazon", balance: "20" }),
+      ]),
+    );
     confirmDelete(dialog);
 
     await waitFor(() =>
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["accounts"] }),
+      expect(screen.queryByText(latte.description)).toBeNull(),
     );
+    const updatedRow = screen.getByText(refund.description).closest("tr")!;
+    expect(await within(updatedRow).findByText("($15.00)")).toBeTruthy();
   });
 
   it("returns to the editor when deleting is cancelled", async () => {

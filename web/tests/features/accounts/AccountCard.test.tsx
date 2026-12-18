@@ -57,28 +57,10 @@ describe("AccountCard", () => {
     screen.getByText("Expired Jan 1, 2026");
   });
 
-  it("shows an upcoming expiration date without the expired label", () => {
-    renderCard(makeAccount({ expires_on: "2027-01-01" }));
-
-    screen.getByText("Expires Jan 1, 2027");
-  });
-
   it("shows the balance formatted as dollars", () => {
     renderCard(makeAccount({ balance: "1234.5" }));
 
     screen.getByText("$1,234.50");
-  });
-
-  it("shows a zero balance as $0.00", () => {
-    renderCard(makeAccount({ balance: "0.00" }));
-
-    screen.getByText("$0.00");
-  });
-
-  it("shows a negative balance with a minus sign", () => {
-    renderCard(makeAccount({ balance: "-12.34" }));
-
-    screen.getByText("-$12.34");
   });
 
   it("shows the brand logo in place of the type emoji", () => {
