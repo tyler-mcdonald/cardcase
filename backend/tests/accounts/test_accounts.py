@@ -1,5 +1,9 @@
+import threading
+import time
+from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any
 
 import pytest
 import time_machine
@@ -8,31 +12,56 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from accounts import serializers
 from accounts.models import (
     MAX_ACCOUNTS_PER_USER,
     MAX_TRANSACTION_AMOUNT,
     Account,
     Transaction,
 )
-from accounts.views import AccountPagination
 from tests.accounts.client import delete, get, patch, post, post_account
 from tests.accounts.factories import (
     create_account,
     create_accounts,
     create_transaction,
 )
-from tests.client import csrf_token
+from tests.client import ApiResponse, csrf_token
 from users.models import User
 
-TEST_ACCOUNT_LIMIT = 5
+SLOW_QUERY_SECONDS = 0.02
 
 
-@pytest.fixture
-def account_limit(monkeypatch: pytest.MonkeyPatch) -> int:
-    monkeypatch.setattr(serializers, "MAX_ACCOUNTS_PER_USER", TEST_ACCOUNT_LIMIT)
-    monkeypatch.setattr(AccountPagination, "max_page_size", TEST_ACCOUNT_LIMIT)
-    return TEST_ACCOUNT_LIMIT
+def _slow_query(execute: Callable[..., Any], *args: Any) -> Any:
+    """Run a query after a short delay, so concurrent requests overlap."""
+    time.sleep(SLOW_QUERY_SECONDS)
+    return execute(*args)
+
+
+def send_concurrently(
+    user: User, requests: Sequence[Callable[[Client], ApiResponse]]
+) -> list[ApiResponse]:
+    """Send each request as the user from its own thread and DB connection at once."""
+    clients = [Client(enforce_csrf_checks=True) for _ in requests]
+    for client in clients:
+        client.force_login(user)
+        csrf_token(client)
+    barrier = threading.Barrier(len(requests))
+    responses: list[ApiResponse | None] = [None] * len(requests)
+
+    def send(index: int) -> None:
+        """Wait for the other threads, then send this thread's request."""
+        try:
+            with connection.execute_wrapper(_slow_query):
+                barrier.wait()
+                responses[index] = requests[index](clients[index])
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=send, args=(i,)) for i in range(len(requests))]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return [response for response in responses if response is not None]
 
 
 @pytest.mark.django_db
@@ -182,45 +211,45 @@ def test_initial_balance_transaction_can_be_edited_and_deleted(
 
 
 @pytest.mark.django_db
-def test_create_account_below_limit_succeeds(
-    auth_client: Client, user: User, account_limit: int
-) -> None:
-    create_accounts(user, account_limit - 1)
+def test_create_account_below_limit_succeeds(auth_client: Client, user: User) -> None:
+    create_accounts(user, MAX_ACCOUNTS_PER_USER - 1)
 
     response = post_account(auth_client)
 
     assert response.status_code == 201
-    assert Account.objects.filter(user=user).count() == account_limit
+    assert Account.objects.filter(user=user).count() == MAX_ACCOUNTS_PER_USER
 
 
 @pytest.mark.django_db
-def test_create_account_at_limit_is_rejected(
-    auth_client: Client, user: User, account_limit: int
-) -> None:
-    create_accounts(user, account_limit)
+def test_create_account_at_limit_is_rejected(auth_client: Client, user: User) -> None:
+    create_accounts(user, MAX_ACCOUNTS_PER_USER)
 
     response = post_account(auth_client)
 
     assert response.status_code == 400
     assert response.json() == {
-        "non_field_errors": [f"You can only have up to {account_limit} accounts."]
+        "non_field_errors": [
+            f"You can only have up to {MAX_ACCOUNTS_PER_USER} accounts."
+        ]
     }
-    assert Account.objects.filter(user=user).count() == account_limit
+    assert Account.objects.filter(user=user).count() == MAX_ACCOUNTS_PER_USER
 
 
-@pytest.mark.django_db
-def test_create_account_locks_user(auth_client: Client) -> None:
-    with CaptureQueriesContext(connection) as queries:
-        post_account(auth_client)
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_creates_do_not_exceed_limit(user: User) -> None:
+    create_accounts(user, MAX_ACCOUNTS_PER_USER - 1)
 
-    assert any("FOR UPDATE" in query["sql"] for query in queries.captured_queries)
+    responses = send_concurrently(user, [post_account, post_account])
+
+    assert sorted(response.status_code for response in responses) == [201, 400]
+    assert Account.objects.filter(user=user).count() == MAX_ACCOUNTS_PER_USER
 
 
 @pytest.mark.django_db
 def test_soft_deleted_accounts_do_not_count_toward_limit(
-    auth_client: Client, user: User, account_limit: int
+    auth_client: Client, user: User
 ) -> None:
-    accounts = create_accounts(user, account_limit)
+    accounts = create_accounts(user, MAX_ACCOUNTS_PER_USER)
     accounts[0].soft_delete()
 
     response = post_account(auth_client)
@@ -230,9 +259,9 @@ def test_soft_deleted_accounts_do_not_count_toward_limit(
 
 @pytest.mark.django_db
 def test_other_users_accounts_do_not_count_toward_limit(
-    auth_client: Client, other_user: User, account_limit: int
+    auth_client: Client, other_user: User
 ) -> None:
-    create_accounts(other_user, account_limit)
+    create_accounts(other_user, MAX_ACCOUNTS_PER_USER)
 
     response = post_account(auth_client)
 
@@ -240,10 +269,8 @@ def test_other_users_accounts_do_not_count_toward_limit(
 
 
 @pytest.mark.django_db
-def test_update_account_at_limit_succeeds(
-    auth_client: Client, user: User, account_limit: int
-) -> None:
-    accounts = create_accounts(user, account_limit)
+def test_update_account_at_limit_succeeds(auth_client: Client, user: User) -> None:
+    accounts = create_accounts(user, MAX_ACCOUNTS_PER_USER)
 
     response = patch(auth_client, f"/accounts/{accounts[0].id}", {"name": "Renamed"})
 
@@ -635,22 +662,21 @@ def test_list_page_size_at_limit_returns_all_accounts(
 @pytest.mark.parametrize(
     ("page_size", "expected_results"),
     [
-        ("", TEST_ACCOUNT_LIMIT + 1),
+        ("", 50),
         ("2", 2),
-        ("1000", TEST_ACCOUNT_LIMIT),
-        ("0", TEST_ACCOUNT_LIMIT + 1),
-        ("-1", TEST_ACCOUNT_LIMIT + 1),
-        ("abc", TEST_ACCOUNT_LIMIT + 1),
+        ("1000", MAX_ACCOUNTS_PER_USER),
+        ("0", 50),
+        ("-1", 50),
+        ("abc", 50),
     ],
 )
 def test_list_page_size(
     auth_client: Client,
     user: User,
-    account_limit: int,
     page_size: str,
     expected_results: int,
 ) -> None:
-    create_accounts(user, account_limit + 1)
+    create_accounts(user, MAX_ACCOUNTS_PER_USER + 1)
 
     page = get(auth_client, f"/accounts?page_size={page_size}").json()
 
@@ -898,20 +924,28 @@ def test_update_is_rolled_back_when_balance_adjustment_fails(
     assert account.name == "Amazon"
 
 
-@pytest.mark.django_db
-def test_update_account_locks_account(auth_client: Client, user: User) -> None:
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_balance_updates_do_not_lose_an_update(user: User) -> None:
     account = create_account(user)
+    path = f"/accounts/{account.id}"
 
-    with CaptureQueriesContext(connection) as queries:
-        patch(auth_client, f"/accounts/{account.id}", {"balance": "10.00"})
+    responses = send_concurrently(
+        user,
+        [
+            lambda client: patch(client, path, {"balance": "10.00"}),
+            lambda client: patch(client, path, {"balance": "20.00"}),
+        ],
+    )
 
-    lock_index = next(
-        i for i, q in enumerate(queries.captured_queries) if "FOR UPDATE" in q["sql"]
+    assert [response.status_code for response in responses] == [200, 200]
+    amounts = sorted(
+        Transaction.objects.filter(account=account).values_list("amount", flat=True)
     )
-    balance_index = next(
-        i for i, q in enumerate(queries.captured_queries) if "SUM(" in q["sql"]
-    )
-    assert lock_index < balance_index
+    final_balance = sum(amounts, Decimal(0))
+    assert (final_balance, amounts) in [
+        (Decimal("20.00"), [Decimal("10.00"), Decimal("10.00")]),
+        (Decimal("10.00"), [Decimal("-10.00"), Decimal("20.00")]),
+    ]
 
 
 @pytest.mark.django_db
