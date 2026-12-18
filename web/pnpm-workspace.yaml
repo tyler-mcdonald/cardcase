@@ -1,3 +1,4 @@
+# Gives dependency-cruiser TypeScript 6, since it can't read the app's TypeScript 7.
 packageExtensions:
   dependency-cruiser:
     dependencies:
