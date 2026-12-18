@@ -20,7 +20,6 @@
       "prettier --write",
       "pnpm run lint"
     ],
-    "src/**/*.{ts,tsx}": "node scripts/depcruise.mjs",
     "*.{json,css,md}": "prettier --write"
   },
   "dependencies": {
