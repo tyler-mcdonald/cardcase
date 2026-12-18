@@ -2,7 +2,7 @@ import pytest
 from django.core import mail
 from pytest_django import Settings
 
-from config.email import send_templated_mail
+from accounts.email import send_templated_mail
 
 
 @pytest.fixture(autouse=True)

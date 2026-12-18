@@ -9,9 +9,9 @@ from django.conf import settings
 from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
-from config.email import send_templated_mail
 from users.models import User
 
+from .email import send_templated_mail
 from .models import Account, ExpiryReminder
 
 logger = logging.getLogger(__name__)
