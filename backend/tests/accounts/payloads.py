@@ -6,7 +6,7 @@ ACCOUNT_PAYLOAD: dict[str, str] = {
 
 TRANSACTION_PAYLOAD: dict[str, str] = {"amount": "10.00", "occurred_on": "2026-01-01"}
 
-MALFORMED_IDS = [
+MALFORMED_IDS: list[str] = [
     "not-a-uuid",
     "12345",
     "11111111-1111-1111-1111-11111111111",
