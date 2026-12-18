@@ -36,14 +36,6 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
         ]
         read_only_fields: ClassVar[list[str]] = ["id", "created_at", "updated_at"]
 
-    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        """Return fake errors for QA."""
-        if attrs.get("description") == "qa-fail":
-            raise serializers.ValidationError(
-                {"amount": ["QA: bad amount."], "description": ["QA: bad description."]}
-            )
-        return attrs
-
     def _create_only[T](self, value: T) -> T:
         if self.instance is not None:
             raise serializers.ValidationError(
@@ -70,12 +62,7 @@ class AccountSerializer(serializers.ModelSerializer[Account]):
         return value
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        name = attrs.get("name", "")
-        if name == "qa-domain":
-            raise serializers.ValidationError({"brand_domain": ["QA: bad brand domain."]})
-        if name == "qa-unknown":
-            raise serializers.ValidationError({"mystery_field": ["QA: error on an unshown field."]})
-        if name == "qa-limit" or (self.instance is None and self._at_account_limit()):
+        if self.instance is None and self._at_account_limit():
             raise serializers.ValidationError(
                 f"You can only have up to {MAX_ACCOUNTS_PER_USER} accounts."
             )
@@ -122,11 +109,3 @@ class TransactionSerializer(serializers.ModelSerializer[Transaction]):
             "updated_at",
         ]
         read_only_fields: ClassVar[list[str]] = ["id", "created_at", "updated_at"]
-
-    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
-        """Return fake errors for QA."""
-        if attrs.get("description") == "qa-fail":
-            raise serializers.ValidationError(
-                {"amount": ["QA: bad amount."], "description": ["QA: bad description."]}
-            )
-        return attrs
