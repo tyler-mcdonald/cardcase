@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -21,7 +22,19 @@ from tests.accounts.factories import (
     create_accounts,
     create_transaction,
 )
-from tests.client import csrf_token
+from tests.accounts.payloads import (
+    ACCOUNT_PAYLOAD,
+    MALFORMED_IDS,
+    TRANSACTION_PAYLOAD,
+    without,
+)
+from tests.accounts.urls import (
+    ACCOUNTS_URL,
+    account_url,
+    transaction_detail_url,
+    transaction_list_url,
+)
+from tests.client import API_BASE, csrf_token
 from tests.concurrency import send_concurrently
 from users.models import User
 
@@ -33,13 +46,11 @@ DEFAULT_PAGE_SIZE = settings.REST_FRAMEWORK["PAGE_SIZE"]
 def test_create_account_success(auth_client: Client, user: User) -> None:
     response = post(
         auth_client,
-        "/accounts",
+        ACCOUNTS_URL,
         {
-            "name": "Amazon",
+            **ACCOUNT_PAYLOAD,
             "description": "Birthday gift",
-            "type": "gift_card",
             "expires_on": "2027-01-01",
-            "initial_balance": "0",
         },
     )
 
@@ -58,11 +69,7 @@ def test_create_account_success(auth_client: Client, user: User) -> None:
 def test_create_account_defaults_expires_on_to_null(
     auth_client: Client,
 ) -> None:
-    response = post(
-        auth_client,
-        "/accounts",
-        {"name": "Delta", "type": "gift_card", "initial_balance": "0"},
-    )
+    response = post_account(auth_client)
 
     assert response.status_code == 201
     assert response.json()["expires_on"] is None
@@ -71,19 +78,19 @@ def test_create_account_defaults_expires_on_to_null(
 @pytest.mark.parametrize(
     "payload",
     [
-        {"type": "gift_card", "initial_balance": "0"},
-        {"name": "Amazon", "initial_balance": "0"},
-        {"name": "Amazon", "type": "not_a_real_type", "initial_balance": "0"},
-        {"name": "Amazon", "type": "gift_card", "initial_balance": "-0.01"},
-        {"name": "Amazon", "type": "gift_card", "initial_balance": "1.001"},
-        {"name": "Amazon", "type": "gift_card", "initial_balance": "100000000.00"},
-        {"name": "Amazon", "type": "gift_card", "initial_balance": "abc"},
+        without(ACCOUNT_PAYLOAD, "name"),
+        without(ACCOUNT_PAYLOAD, "type"),
+        {**ACCOUNT_PAYLOAD, "type": "not_a_real_type"},
+        {**ACCOUNT_PAYLOAD, "initial_balance": "-0.01"},
+        {**ACCOUNT_PAYLOAD, "initial_balance": "1.001"},
+        {**ACCOUNT_PAYLOAD, "initial_balance": "100000000.00"},
+        {**ACCOUNT_PAYLOAD, "initial_balance": "abc"},
     ],
 )
 def test_create_account_validation_errors(
     auth_client: Client, user: User, payload: dict[str, str]
 ) -> None:
-    response = post(auth_client, "/accounts", payload)
+    response = post(auth_client, ACCOUNTS_URL, payload)
     assert response.status_code == 400
     assert not Account.objects.filter(user=user).exists()
 
@@ -93,9 +100,7 @@ def test_create_account_with_initial_balance_creates_transaction(
 ) -> None:
     with time_machine.travel(datetime(2026, 3, 4, 12, tzinfo=UTC), tick=False):
         response = post(
-            auth_client,
-            "/accounts",
-            {"name": "Amazon", "type": "gift_card", "initial_balance": "100.00"},
+            auth_client, ACCOUNTS_URL, {**ACCOUNT_PAYLOAD, "initial_balance": "100.00"}
         )
 
     assert response.status_code == 201
@@ -108,13 +113,13 @@ def test_create_account_with_initial_balance_creates_transaction(
     ]
 
 
-@pytest.mark.parametrize("extra", [{}, {"initial_balance": "0"}])
+@pytest.mark.parametrize(
+    "payload", [without(ACCOUNT_PAYLOAD, "initial_balance"), ACCOUNT_PAYLOAD]
+)
 def test_create_account_with_zero_or_omitted_initial_balance_creates_no_transaction(
-    auth_client: Client, extra: dict[str, str]
+    auth_client: Client, payload: dict[str, str]
 ) -> None:
-    response = post(
-        auth_client, "/accounts", {"name": "Amazon", "type": "gift_card", **extra}
-    )
+    response = post(auth_client, ACCOUNTS_URL, payload)
 
     assert response.status_code == 201
     assert response.json()["balance"] == "0.00"
@@ -130,11 +135,7 @@ def test_create_account_is_rolled_back_when_initial_transaction_fails(
     monkeypatch.setattr(Transaction.objects, "create", fail)
 
     with pytest.raises(DatabaseError):
-        post(
-            auth_client,
-            "/accounts",
-            {"name": "Amazon", "type": "gift_card", "initial_balance": "10.00"},
-        )
+        post(auth_client, ACCOUNTS_URL, {**ACCOUNT_PAYLOAD, "initial_balance": "10.00"})
 
     assert not Account.objects.filter(user=user).exists()
 
@@ -142,30 +143,26 @@ def test_create_account_is_rolled_back_when_initial_transaction_fails(
 def test_update_rejects_initial_balance(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
-    response = patch(
-        auth_client, f"/accounts/{account.id}", {"initial_balance": "50.00"}
-    )
+    response = patch(auth_client, account_url(account.id), {"initial_balance": "50.00"})
 
     assert response.status_code == 400
-    assert get(auth_client, f"/accounts/{account.id}").json()["balance"] == "0.00"
+    assert get(auth_client, account_url(account.id)).json()["balance"] == "0.00"
 
 
 def test_initial_balance_transaction_can_be_edited_and_deleted(
     auth_client: Client,
 ) -> None:
     account_id = post(
-        auth_client,
-        "/accounts",
-        {"name": "Amazon", "type": "gift_card", "initial_balance": "100.00"},
+        auth_client, ACCOUNTS_URL, {**ACCOUNT_PAYLOAD, "initial_balance": "100.00"}
     ).json()["id"]
     transaction = Transaction.objects.get(account_id=account_id)
-    path = f"/accounts/{account_id}/transactions/{transaction.id}"
+    path = transaction_detail_url(account_id, transaction.id)
 
     assert patch(auth_client, path, {"amount": "80.00"}).status_code == 200
-    assert get(auth_client, f"/accounts/{account_id}").json()["balance"] == "80.00"
+    assert get(auth_client, account_url(account_id)).json()["balance"] == "80.00"
 
     assert delete(auth_client, path).status_code == 204
-    assert get(auth_client, f"/accounts/{account_id}").json()["balance"] == "0.00"
+    assert get(auth_client, account_url(account_id)).json()["balance"] == "0.00"
 
 
 def test_create_account_below_limit_succeeds(auth_client: Client, user: User) -> None:
@@ -225,7 +222,7 @@ def test_other_users_accounts_do_not_count_toward_limit(
 def test_update_account_at_limit_succeeds(auth_client: Client, user: User) -> None:
     accounts = create_accounts(user, MAX_ACCOUNTS_PER_USER)
 
-    response = patch(auth_client, f"/accounts/{accounts[0].id}", {"name": "Renamed"})
+    response = patch(auth_client, account_url(accounts[0].id), {"name": "Renamed"})
 
     assert response.status_code == 200
 
@@ -236,7 +233,7 @@ def test_list_only_returns_own_accounts(
     mine = create_account(user, name="Mine")
     create_account(other_user, name="Not mine")
 
-    response = get(auth_client, "/accounts")
+    response = get(auth_client, ACCOUNTS_URL)
 
     assert response.status_code == 200
     results = response.json()["results"]
@@ -246,7 +243,7 @@ def test_list_only_returns_own_accounts(
 def test_retrieve_own_account(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
-    response = get(auth_client, f"/accounts/{account.id}")
+    response = get(auth_client, account_url(account.id))
 
     assert response.status_code == 200
     assert response.json()["id"] == str(account.id)
@@ -270,7 +267,7 @@ def test_update_account_fields(
 ) -> None:
     account = create_account(user, name="Amazon")
 
-    response = patch(auth_client, f"/accounts/{account.id}", {field: api_value})
+    response = patch(auth_client, account_url(account.id), {field: api_value})
 
     assert response.status_code == 200
     assert response.json()[field] == api_value
@@ -278,14 +275,11 @@ def test_update_account_fields(
     assert getattr(account, model_attr) == model_value
 
 
-BRAND_ACCOUNT = {"name": "Amazon", "type": "gift_card", "initial_balance": "0"}
-
-
 def test_create_account_saves_lowercased_brand_domain(
     auth_client: Client, user: User
 ) -> None:
     response = post(
-        auth_client, "/accounts", {**BRAND_ACCOUNT, "brand_domain": "Amazon.COM"}
+        auth_client, ACCOUNTS_URL, {**ACCOUNT_PAYLOAD, "brand_domain": "Amazon.COM"}
     )
 
     assert response.status_code == 201
@@ -299,7 +293,7 @@ def test_update_account_saves_lowercased_brand_domain(
     account = create_account(user)
 
     response = patch(
-        auth_client, f"/accounts/{account.id}", {"brand_domain": "Delta.com"}
+        auth_client, account_url(account.id), {"brand_domain": "Delta.com"}
     )
 
     assert response.status_code == 200
@@ -323,7 +317,7 @@ def test_create_account_rejects_invalid_brand_domain(
     auth_client: Client, user: User, brand_domain: str
 ) -> None:
     response = post(
-        auth_client, "/accounts", {**BRAND_ACCOUNT, "brand_domain": brand_domain}
+        auth_client, ACCOUNTS_URL, {**ACCOUNT_PAYLOAD, "brand_domain": brand_domain}
     )
 
     assert response.status_code == 400
@@ -337,7 +331,7 @@ def test_update_account_rejects_invalid_brand_domain(
     account = create_account(user, brand_domain="amazon.com")
 
     response = patch(
-        auth_client, f"/accounts/{account.id}", {"brand_domain": "not a domain"}
+        auth_client, account_url(account.id), {"brand_domain": "not a domain"}
     )
 
     assert response.status_code == 400
@@ -349,7 +343,7 @@ def test_update_account_rejects_invalid_brand_domain(
 def test_create_account_allows_empty_brand_domain(
     auth_client: Client, user: User, payload: dict[str, str]
 ) -> None:
-    response = post(auth_client, "/accounts", {**BRAND_ACCOUNT, **payload})
+    response = post(auth_client, ACCOUNTS_URL, {**ACCOUNT_PAYLOAD, **payload})
 
     assert response.status_code == 201
     assert response.json()["brand_domain"] == ""
@@ -359,7 +353,7 @@ def test_create_account_allows_empty_brand_domain(
 def test_update_account_clears_brand_domain(auth_client: Client, user: User) -> None:
     account = create_account(user, brand_domain="amazon.com")
 
-    response = patch(auth_client, f"/accounts/{account.id}", {"brand_domain": ""})
+    response = patch(auth_client, account_url(account.id), {"brand_domain": ""})
 
     assert response.status_code == 200
     assert response.json()["brand_domain"] == ""
@@ -373,7 +367,7 @@ def test_update_rejects_type_field(
 ) -> None:
     account = create_account(user, type=Account.Type.GIFT_CARD)
 
-    response = patch(auth_client, f"/accounts/{account.id}", {"type": new_type})
+    response = patch(auth_client, account_url(account.id), {"type": new_type})
 
     assert response.status_code == 400
     account.refresh_from_db()
@@ -384,8 +378,8 @@ def test_put_is_not_allowed(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
     response = auth_client.put(
-        f"/v1/accounts/{account.id}",
-        data='{"name": "Amazon", "type": "gift_card"}',
+        f"{API_BASE}{account_url(account.id)}",
+        data=json.dumps(ACCOUNT_PAYLOAD),
         content_type="application/json",
         HTTP_X_CSRFTOKEN=csrf_token(auth_client),
     )
@@ -396,10 +390,10 @@ def test_put_is_not_allowed(auth_client: Client, user: User) -> None:
 def test_delete_soft_deletes_and_hides_account(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
-    response = delete(auth_client, f"/accounts/{account.id}")
+    response = delete(auth_client, account_url(account.id))
 
     assert response.status_code == 204
-    assert get(auth_client, f"/accounts/{account.id}").status_code == 404
+    assert get(auth_client, account_url(account.id)).status_code == 404
 
     account.refresh_from_db()
     assert account.deleted_at is not None
@@ -412,7 +406,7 @@ def test_soft_deleted_account_excluded_from_list(
     account = create_account(user)
     account.soft_delete()
 
-    response = get(auth_client, "/accounts")
+    response = get(auth_client, ACCOUNTS_URL)
 
     assert response.json()["results"] == []
 
@@ -422,7 +416,7 @@ def test_cannot_retrieve_another_users_account(
 ) -> None:
     account = create_account(other_user)
 
-    response = get(auth_client, f"/accounts/{account.id}")
+    response = get(auth_client, account_url(account.id))
 
     assert response.status_code == 404
 
@@ -432,7 +426,7 @@ def test_cannot_update_another_users_account(
 ) -> None:
     account = create_account(other_user)
 
-    response = patch(auth_client, f"/accounts/{account.id}", {"name": "Hijacked"})
+    response = patch(auth_client, account_url(account.id), {"name": "Hijacked"})
 
     assert response.status_code == 404
     account.refresh_from_db()
@@ -444,7 +438,7 @@ def test_cannot_delete_another_users_account(
 ) -> None:
     account = create_account(other_user)
 
-    response = delete(auth_client, f"/accounts/{account.id}")
+    response = delete(auth_client, account_url(account.id))
 
     assert response.status_code == 404
     account.refresh_from_db()
@@ -456,13 +450,8 @@ def test_create_account_ignores_user_in_body(
 ) -> None:
     response = post(
         auth_client,
-        "/accounts",
-        {
-            "name": "Amazon",
-            "type": "gift_card",
-            "initial_balance": "0",
-            "user": str(other_user.id),
-        },
+        ACCOUNTS_URL,
+        {**ACCOUNT_PAYLOAD, "user": str(other_user.id)},
     )
 
     assert response.status_code == 201
@@ -477,7 +466,7 @@ def test_update_account_ignores_user_in_body(
 
     response = patch(
         auth_client,
-        f"/accounts/{account.id}",
+        account_url(account.id),
         {"name": "Renamed", "user": str(other_user.id)},
     )
 
@@ -491,7 +480,7 @@ def test_cannot_update_soft_deleted_account(auth_client: Client, user: User) -> 
     account = create_account(user, name="Original")
     account.soft_delete()
 
-    response = patch(auth_client, f"/accounts/{account.id}", {"name": "Edited"})
+    response = patch(auth_client, account_url(account.id), {"name": "Edited"})
 
     assert response.status_code == 404
     account.refresh_from_db()
@@ -504,7 +493,7 @@ def test_cannot_change_soft_deleted_account_balance(
     account = create_account(user)
     account.soft_delete()
 
-    response = patch(auth_client, f"/accounts/{account.id}", {"balance": "50.00"})
+    response = patch(auth_client, account_url(account.id), {"balance": "50.00"})
 
     assert response.status_code == 404
     assert not Transaction.objects.filter(account=account).exists()
@@ -517,7 +506,7 @@ def test_cannot_delete_soft_deleted_account_again(
     account.soft_delete()
     deleted_at = account.deleted_at
 
-    response = delete(auth_client, f"/accounts/{account.id}")
+    response = delete(auth_client, account_url(account.id))
 
     assert response.status_code == 404
     account.refresh_from_db()
@@ -528,8 +517,8 @@ def test_post_without_csrf_token_is_rejected(client: Client, user: User) -> None
     client.force_login(user)
 
     response = client.post(
-        "/v1/accounts",
-        data='{"name": "Amazon", "type": "gift_card"}',
+        f"{API_BASE}{ACCOUNTS_URL}",
+        data=json.dumps(ACCOUNT_PAYLOAD),
         content_type="application/json",
     )
 
@@ -537,31 +526,26 @@ def test_post_without_csrf_token_is_rejected(client: Client, user: User) -> None
 
 
 def test_trailing_slash_urls_are_not_routed(client: Client) -> None:
-    assert get(client, "/accounts/").status_code == 404
+    assert get(client, f"{ACCOUNTS_URL}/").status_code == 404
 
 
 def test_list_pagination_covers_all_accounts_without_duplicates(
     auth_client: Client, user: User
 ) -> None:
-    accounts = Account.objects.bulk_create(
-        [
-            Account(user=user, name=f"Account {i}", type=Account.Type.GIFT_CARD)
-            for i in range(55)
-        ]
-    )
+    accounts = create_accounts(user, 55)
     # Force identical created_at across every row so the list ordering has to
     # rely on the -id tiebreaker instead of natural timestamp variance.
     Account.objects.filter(id__in=[a.id for a in accounts]).update(
         created_at=timezone.now()
     )
 
-    page_1 = get(auth_client, "/accounts").json()
+    page_1 = get(auth_client, ACCOUNTS_URL).json()
     assert page_1["count"] == 55
     assert len(page_1["results"]) == 50
     assert page_1["previous"] is None
     assert page_1["next"] is not None
 
-    page_2 = get(auth_client, "/accounts?page=2").json()
+    page_2 = get(auth_client, f"{ACCOUNTS_URL}?page=2").json()
     assert len(page_2["results"]) == 5
     assert page_2["next"] is None
     assert page_2["previous"] is not None
@@ -581,7 +565,7 @@ def test_list_page_size_at_limit_returns_all_accounts(
 ) -> None:
     create_accounts(user, MAX_ACCOUNTS_PER_USER)
 
-    page = get(auth_client, f"/accounts?page_size={MAX_ACCOUNTS_PER_USER}").json()
+    page = get(auth_client, f"{ACCOUNTS_URL}?page_size={MAX_ACCOUNTS_PER_USER}").json()
 
     assert page["count"] == MAX_ACCOUNTS_PER_USER
     assert len(page["results"]) == MAX_ACCOUNTS_PER_USER
@@ -607,7 +591,7 @@ def test_list_page_size(
 ) -> None:
     create_accounts(user, MAX_ACCOUNTS_PER_USER + 1)
 
-    page = get(auth_client, f"/accounts?page_size={page_size}").json()
+    page = get(auth_client, f"{ACCOUNTS_URL}?page_size={page_size}").json()
 
     assert len(page["results"]) == expected_results
 
@@ -621,16 +605,9 @@ def test_deleting_user_cascades_to_soft_deleted_accounts(user: User) -> None:
     assert not Account.all_objects.filter(id=account.id).exists()
 
 
-@pytest.mark.parametrize(
-    "malformed_id",
-    [
-        "not-a-uuid",
-        "12345",
-        "11111111-1111-1111-1111-11111111111",
-    ],
-)
+@pytest.mark.parametrize("malformed_id", MALFORMED_IDS)
 def test_malformed_id_returns_not_found(auth_client: Client, malformed_id: str) -> None:
-    assert get(auth_client, f"/accounts/{malformed_id}").status_code == 404
+    assert get(auth_client, account_url(malformed_id)).status_code == 404
 
 
 def test_account_without_transactions_has_zero_balance(
@@ -638,7 +615,7 @@ def test_account_without_transactions_has_zero_balance(
 ) -> None:
     account = create_account(user)
 
-    response = get(auth_client, f"/accounts/{account.id}")
+    response = get(auth_client, account_url(account.id))
 
     assert response.json()["balance"] == "0.00"
 
@@ -650,8 +627,8 @@ def test_balance_is_sum_of_transactions(auth_client: Client, user: User) -> None
     create_transaction(account, amount="5.10", occurred_on="2999-01-01")
     create_transaction(create_account(user), amount="100.00")
 
-    retrieved = get(auth_client, f"/accounts/{account.id}").json()
-    listed = get(auth_client, "/accounts").json()["results"]
+    retrieved = get(auth_client, account_url(account.id)).json()
+    listed = get(auth_client, ACCOUNTS_URL).json()["results"]
 
     assert retrieved["balance"] == "42.85"
     assert {r["id"]: r["balance"] for r in listed}[str(account.id)] == "42.85"
@@ -678,7 +655,7 @@ def test_balance_sums_amounts(
     for amount in amounts:
         create_transaction(account, amount=amount)
 
-    response = get(auth_client, f"/accounts/{account.id}")
+    response = get(auth_client, account_url(account.id))
 
     assert response.json()["balance"] == expected_balance
 
@@ -687,7 +664,7 @@ def test_negative_balance_is_returned_as_is(auth_client: Client, user: User) -> 
     account = create_account(user)
     create_transaction(account, amount="-20.00")
 
-    response = get(auth_client, f"/accounts/{account.id}")
+    response = get(auth_client, account_url(account.id))
 
     assert response.json()["balance"] == "-20.00"
 
@@ -696,7 +673,7 @@ def test_update_account_returns_balance(auth_client: Client, user: User) -> None
     account = create_account(user)
     create_transaction(account, amount="30.00")
 
-    response = patch(auth_client, f"/accounts/{account.id}", {"name": "Renamed"})
+    response = patch(auth_client, account_url(account.id), {"name": "Renamed"})
 
     assert response.json()["balance"] == "30.00"
 
@@ -704,13 +681,8 @@ def test_update_account_returns_balance(auth_client: Client, user: User) -> None
 def test_create_account_rejects_balance(auth_client: Client) -> None:
     response = post(
         auth_client,
-        "/accounts",
-        {
-            "name": "Amazon",
-            "type": "gift_card",
-            "initial_balance": "0",
-            "balance": "99.00",
-        },
+        ACCOUNTS_URL,
+        {**ACCOUNT_PAYLOAD, "balance": "99.00"},
     )
 
     assert response.status_code == 400
@@ -725,7 +697,7 @@ def test_update_balance_adds_adjustment_for_the_difference(
     create_transaction(account, amount="30.00", occurred_on="2026-01-01")
 
     with time_machine.travel(datetime(2026, 3, 4, 12, tzinfo=UTC), tick=False):
-        response = patch(auth_client, f"/accounts/{account.id}", {"balance": "12.50"})
+        response = patch(auth_client, account_url(account.id), {"balance": "12.50"})
 
     assert response.status_code == 200
     assert response.json()["balance"] == "12.50"
@@ -743,7 +715,7 @@ def test_update_balance_accepts_any_balance_within_the_allowed_change(
 ) -> None:
     account = create_account(user)
 
-    response = patch(auth_client, f"/accounts/{account.id}", {"balance": balance})
+    response = patch(auth_client, account_url(account.id), {"balance": balance})
 
     assert response.status_code == 200
     assert response.json()["balance"] == balance
@@ -766,7 +738,7 @@ def test_update_rejects_too_large_balance_without_saving(
     account = create_account(user, name="Amazon")
 
     response = patch(
-        auth_client, f"/accounts/{account.id}", {"balance": balance, "name": "New"}
+        auth_client, account_url(account.id), {"balance": balance, "name": "New"}
     )
 
     assert response.status_code == 400
@@ -782,7 +754,7 @@ def test_update_balance_limits_change_relative_to_current_balance(
     account = create_account(user)
     create_transaction(account, amount="-50.00")
 
-    response = patch(auth_client, f"/accounts/{account.id}", {"balance": "99999999.49"})
+    response = patch(auth_client, account_url(account.id), {"balance": "99999999.49"})
 
     assert response.status_code == 400
     assert "balance" in response.json()
@@ -796,7 +768,7 @@ def test_update_with_unchanged_or_omitted_balance_creates_no_transaction(
     create_transaction(account, amount="30.00")
 
     response = patch(
-        auth_client, f"/accounts/{account.id}", {**payload, "name": "Renamed"}
+        auth_client, account_url(account.id), {**payload, "name": "Renamed"}
     )
 
     assert response.status_code == 200
@@ -811,7 +783,7 @@ def test_update_balance_saves_other_fields_together(
     account = create_account(user, name="Amazon")
 
     response = patch(
-        auth_client, f"/accounts/{account.id}", {"balance": "10.00", "name": "New"}
+        auth_client, account_url(account.id), {"balance": "10.00", "name": "New"}
     )
 
     assert response.status_code == 200
@@ -830,9 +802,7 @@ def test_update_is_rolled_back_when_balance_adjustment_fails(
     monkeypatch.setattr(Transaction.objects, "create", fail)
 
     with pytest.raises(DatabaseError):
-        patch(
-            auth_client, f"/accounts/{account.id}", {"balance": "10.00", "name": "New"}
-        )
+        patch(auth_client, account_url(account.id), {"balance": "10.00", "name": "New"})
 
     account.refresh_from_db()
     assert account.name == "Amazon"
@@ -841,7 +811,7 @@ def test_update_is_rolled_back_when_balance_adjustment_fails(
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_balance_updates_do_not_lose_an_update(user: User) -> None:
     account = create_account(user)
-    path = f"/accounts/{account.id}"
+    path = account_url(account.id)
 
     responses = send_concurrently(
         user,
@@ -868,19 +838,19 @@ def test_repeated_balance_update_records_one_adjustment(
     account = create_account(user)
 
     for _ in range(2):
-        patch(auth_client, f"/accounts/{account.id}", {"balance": "10.00"})
+        patch(auth_client, account_url(account.id), {"balance": "10.00"})
 
     assert Transaction.objects.filter(account=account).count() == 1
 
 
 def test_balance_adjustment_can_be_renamed(auth_client: Client, user: User) -> None:
     account = create_account(user)
-    patch(auth_client, f"/accounts/{account.id}", {"balance": "10.00"})
+    patch(auth_client, account_url(account.id), {"balance": "10.00"})
     adjustment = Transaction.objects.get(account=account)
 
     response = patch(
         auth_client,
-        f"/accounts/{account.id}/transactions/{adjustment.id}",
+        transaction_detail_url(account.id, adjustment.id),
         {"description": "Refund"},
     )
 
@@ -892,23 +862,20 @@ def test_balance_reflects_transaction_changes(auth_client: Client, user: User) -
     account = create_account(user)
 
     def balance() -> str:
-        return str(get(auth_client, f"/accounts/{account.id}").json()["balance"])
+        return str(get(auth_client, account_url(account.id)).json()["balance"])
 
     created = post(
         auth_client,
-        f"/accounts/{account.id}/transactions",
-        {"amount": "25.00", "occurred_on": "2026-01-01"},
+        transaction_list_url(account.id),
+        {**TRANSACTION_PAYLOAD, "amount": "25.00"},
     ).json()
     assert balance() == "25.00"
 
-    patch(
-        auth_client,
-        f"/accounts/{account.id}/transactions/{created['id']}",
-        {"amount": "-5.00"},
-    )
+    created_url = transaction_detail_url(account.id, created["id"])
+    patch(auth_client, created_url, {"amount": "-5.00"})
     assert balance() == "-5.00"
 
-    delete(auth_client, f"/accounts/{account.id}/transactions/{created['id']}")
+    delete(auth_client, created_url)
     assert balance() == "0.00"
 
 
@@ -917,11 +884,11 @@ def test_list_balance_avoids_n_plus_one_queries(
 ) -> None:
     create_transaction(create_account(user))
     with CaptureQueriesContext(connection) as one_account:
-        get(auth_client, "/accounts")
+        get(auth_client, ACCOUNTS_URL)
 
     for _ in range(5):
         create_transaction(create_account(user))
     with CaptureQueriesContext(connection) as many_accounts:
-        get(auth_client, "/accounts")
+        get(auth_client, ACCOUNTS_URL)
 
     assert len(many_accounts) == len(one_account)
