@@ -122,13 +122,18 @@ export function apiErrorMessages(error: unknown): string[] {
   return messages.length > 0 ? messages : [GENERIC_ERROR];
 }
 
-/** Picks an API error's general message, else its first field message, else the fallback. */
 export function apiErrorMessage(
   error: unknown,
   fallback: string = GENERIC_ERROR,
 ): string {
-  const { fieldErrors, formError } = parseApiErrors(error);
-  return formError ?? Object.values(fieldErrors)[0] ?? fallback;
+  if (error instanceof ApiError) {
+    const body = error.body as ApiResponse | undefined;
+    const message = body?.errors?.[0]?.message;
+    if (message) {
+      return message;
+    }
+  }
+  return fallback;
 }
 
 export function isClientError(error: unknown): boolean {

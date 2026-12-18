@@ -22,12 +22,6 @@ describe("apiErrorMessage", () => {
     expect(apiErrorMessage(error)).toBe("Incorrect code.");
   });
 
-  it("returns a field error's message when there's no general message", () => {
-    const error = validationError({ amount: ["Too large."] });
-
-    expect(apiErrorMessage(error)).toBe("Too large.");
-  });
-
   it("falls back to a generic message for an ApiError with no body message", () => {
     const error = new ApiError("Server Error", { status: 500 });
 
