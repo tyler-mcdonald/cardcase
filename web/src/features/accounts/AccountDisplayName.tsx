@@ -1,5 +1,4 @@
 import { Text, type TextProps } from "@mantine/core";
-import { accountLabelText } from "./labels";
 import type { AccountLabel } from "./types";
 
 function AccountDetail({ detail }: { detail: string }) {
@@ -25,9 +24,4 @@ export function AccountDisplayName({
       )}
     </Text>
   );
-}
-
-/** Renders the account label as plain text. */
-export function AccountLabelText({ label }: { label: AccountLabel }) {
-  return accountLabelText(label);
 }

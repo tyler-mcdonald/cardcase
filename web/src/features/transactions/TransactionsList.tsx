@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { Skeleton, Text, UnstyledButton } from "@mantine/core";
-import {
-  AccountDisplayName,
-  AccountLabelText,
-} from "@/features/accounts/AccountDisplayName";
+import { AccountDisplayName } from "@/features/accounts/AccountDisplayName";
+import { accountLabelText } from "@/features/accounts/labels";
 import type { AccountLabel } from "@/features/accounts/types";
 import { formatDate } from "@/lib/format";
 import classes from "./TransactionsList.module.css";
@@ -44,8 +42,7 @@ function DescribedDetails({ transaction, accountLabel }: TransactionRowProps) {
         {transaction.description}
       </Text>
       <SecondaryLine>
-        <AccountLabelText label={accountLabel} /> ·{" "}
-        {formatDate(transaction.occurred_on)}
+        {accountLabelText(accountLabel)} · {formatDate(transaction.occurred_on)}
       </SecondaryLine>
     </>
   );
