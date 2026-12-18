@@ -82,3 +82,4 @@ def scoped(base: str) -> ScopedClient:
 
 
 api = scoped(API_BASE)
+auth = scoped(AUTH_BASE)

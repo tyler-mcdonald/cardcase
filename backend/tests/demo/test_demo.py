@@ -13,15 +13,14 @@ from accounts.models import Account, Transaction
 from demo.dataset import DEMO_DATASET
 from demo.services import DEMO_LIFETIME, create_demo_user
 from tests.accounts.factories import create_account, create_transaction
-from tests.client import AUTH_BASE, ApiResponse, api, get_session, scoped
+from tests.auth import request_login_code
+from tests.client import ApiResponse, api, get_session
 from users.models import DEMO_EMAIL_DOMAIN, User
 from users.services import create_verified_user
 
 pytestmark = pytest.mark.django_db
 
 DEMO_START_RATE_LIMIT = 5
-
-auth = scoped(AUTH_BASE)
 
 
 def _start(client: Client) -> ApiResponse:
@@ -160,6 +159,6 @@ def test_login_code_request_for_demo_user_sends_no_email(client: Client) -> None
     _start(Client(enforce_csrf_checks=True))
     [user] = _demo_users()
 
-    auth.post(client, "/auth/code/request", {"email": user.email})
+    request_login_code(client, user.email)
 
     assert mail.outbox == []

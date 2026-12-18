@@ -1,4 +1,3 @@
-import re
 from datetime import timedelta
 from typing import Any
 
@@ -13,22 +12,24 @@ from django.http import HttpRequest
 from django.test import Client
 from pytest_django import Settings
 
-from tests.client import AUTH_BASE, ApiResponse, get_session, scoped
+from tests.auth import (
+    LOGIN_CODE_PATTERN,
+    SIGNUP_CODE_PATTERN,
+    code_from_last_email,
+    confirm_login_code,
+    log_in_by_code,
+    request_login_code,
+)
+from tests.client import ApiResponse, auth, get_session
 from users.checks import check_frontend_url_configured_for_signup
 from users.models import User
 from users.services import create_verified_user
 
 pytestmark = pytest.mark.django_db
 
-_client = scoped(AUTH_BASE)
-get = _client.get
-post = _client.post
-delete = _client.delete
-
 NEW_USER_EMAIL = "new@example.com"
 LOGIN_CODE_EMAIL_SUBJECT = "Your cardcase login code"
 WELCOME_EMAIL_SUBJECT = "Your cardcase signup code"
-CODE_PATTERN = re.compile(r"\d{6}|[A-Z0-9]{4}-[A-Z0-9]{4}")
 
 # allauth hardcodes the confirm_email rate limit to "1/10s/key" when
 # EMAIL_VERIFICATION_BY_CODE_ENABLED is True; it isn't exposed as a
@@ -67,59 +68,49 @@ def test_check_passes_when_debug_signup_disabled_or_frontend_url_configured(
 
 
 def _logout(client: Client) -> ApiResponse:
-    return delete(client, "/auth/session")
-
-
-def _request_code(client: Client, email: str) -> ApiResponse:
-    return post(client, "/auth/code/request", {"email": email})
+    """Log the client out."""
+    return auth.delete(client, "/auth/session")
 
 
 def _resend_code(client: Client) -> ApiResponse:
-    return post(client, "/auth/code/resend", {})
+    """Ask for the login code to be resent."""
+    return auth.post(client, "/auth/code/resend", {})
 
 
-def _confirm_code(client: Client, code: str) -> ApiResponse:
-    return post(client, "/auth/code/confirm", {"code": code})
-
-
-def _extract_code_from_email() -> str:
-    match = CODE_PATTERN.search(str(mail.outbox[-1].body))
-    assert match is not None
-    return match.group()
-
-
-def _email_contains_code(message: EmailMessage) -> bool:
-    return CODE_PATTERN.search(str(message.body)) is not None
+def _email_contains_login_code(message: EmailMessage) -> bool:
+    """Whether the email body holds a login code."""
+    return LOGIN_CODE_PATTERN.search(str(message.body)) is not None
 
 
 def _is_welcome_email(message: EmailMessage) -> bool:
+    """Whether the email is the welcome email."""
     return message.subject == WELCOME_EMAIL_SUBJECT
 
 
 def _is_login_code_email(message: EmailMessage) -> bool:
+    """Whether the email is a login code email."""
     return message.subject == LOGIN_CODE_EMAIL_SUBJECT
 
 
-def _login(client: Client, email: str) -> ApiResponse:
-    _request_code(client, email)
-    return _confirm_code(client, _extract_code_from_email())
-
-
 def _signup(client: Client, email: str, **extra: Any) -> ApiResponse:
-    return post(client, "/auth/signup", {"email": email, **extra})
+    """Sign up `email`, with any extra fields."""
+    return auth.post(client, "/auth/signup", {"email": email, **extra})
 
 
 def _verify_email(client: Client, key: str) -> ApiResponse:
-    return post(client, "/auth/email/verify", {"key": key})
+    """Verify an email with the given key."""
+    return auth.post(client, "/auth/email/verify", {"key": key})
 
 
 def _resend_email_verification(client: Client) -> ApiResponse:
-    return post(client, "/auth/email/verify/resend", {})
+    """Ask for the verification email to be resent."""
+    return auth.post(client, "/auth/email/verify/resend", {})
 
 
 def _signup_and_verify(client: Client, email: str) -> ApiResponse:
+    """Sign up `email` and verify it with the emailed key."""
     _signup(client, email)
-    return _verify_email(client, _extract_code_from_email())
+    return _verify_email(client, code_from_last_email(SIGNUP_CODE_PATTERN))
 
 
 def _new_user_exists() -> bool:
@@ -140,7 +131,7 @@ def test_request_code_for_unknown_email_does_not_create_user_or_send_code_when_s
 ) -> None:
     settings.ALLOW_SIGNUP = False
 
-    response = _request_code(client, NEW_USER_EMAIL)
+    response = request_login_code(client, NEW_USER_EMAIL)
 
     assert not _new_user_exists()
     assert len(mail.outbox) == 1
@@ -151,20 +142,20 @@ def test_request_code_for_unknown_email_does_not_create_user_or_send_code_when_s
 def test_request_code_for_new_email_creates_unverified_user_and_sends_welcome_code(
     client: Client,
 ) -> None:
-    response = _request_code(client, NEW_USER_EMAIL)
+    response = request_login_code(client, NEW_USER_EMAIL)
 
     assert response.status_code == 401
     assert _new_user_exists()
     assert not EmailAddress.objects.get(email=NEW_USER_EMAIL).verified
     assert len(mail.outbox) == 1
     assert _is_welcome_email(mail.outbox[0])
-    assert _email_contains_code(mail.outbox[0])
+    assert _email_contains_login_code(mail.outbox[0])
 
 
 def test_confirming_code_for_new_email_verifies_email_and_creates_session(
     client: Client,
 ) -> None:
-    response = _login(client, NEW_USER_EMAIL)
+    response = log_in_by_code(client, NEW_USER_EMAIL)
 
     assert response.status_code == 200
     assert response.json()["meta"]["is_authenticated"] is True
@@ -172,7 +163,7 @@ def test_confirming_code_for_new_email_verifies_email_and_creates_session(
 
 
 def test_resending_code_for_new_email_sends_welcome_email(client: Client) -> None:
-    _request_code(client, NEW_USER_EMAIL)
+    request_login_code(client, NEW_USER_EMAIL)
 
     _resend_code(client)
 
@@ -183,12 +174,12 @@ def test_resending_code_for_new_email_sends_welcome_email(client: Client) -> Non
 def test_request_code_for_new_email_in_mixed_case_sends_welcome_code(
     client: Client,
 ) -> None:
-    _request_code(client, "New@Example.com")
+    request_login_code(client, "New@Example.com")
 
     assert _count_users_with_email(NEW_USER_EMAIL) == 1
     assert len(mail.outbox) == 1
     assert _is_welcome_email(mail.outbox[0])
-    assert _email_contains_code(mail.outbox[0])
+    assert _email_contains_login_code(mail.outbox[0])
 
 
 def test_unverified_user_gets_login_code_email_when_signup_disabled(
@@ -196,11 +187,11 @@ def test_unverified_user_gets_login_code_email_when_signup_disabled(
 ) -> None:
     """A pending signup that returns after signup is closed is sent an ordinary
     login code rather than a welcome to an account they can no longer create."""
-    _request_code(client, NEW_USER_EMAIL)
+    request_login_code(client, NEW_USER_EMAIL)
     mail.outbox.clear()
     settings.ALLOW_SIGNUP = False
 
-    _request_code(Client(), NEW_USER_EMAIL)
+    request_login_code(Client(), NEW_USER_EMAIL)
 
     assert len(mail.outbox) == 1
     assert _is_login_code_email(mail.outbox[0])
@@ -209,7 +200,7 @@ def test_unverified_user_gets_login_code_email_when_signup_disabled(
 def test_existing_user_gets_login_code_email(
     client: Client, existing_user: User
 ) -> None:
-    _request_code(client, existing_user.email)
+    request_login_code(client, existing_user.email)
 
     assert len(mail.outbox) == 1
     assert _is_login_code_email(mail.outbox[0])
@@ -218,8 +209,8 @@ def test_existing_user_gets_login_code_email(
 def test_request_code_response_is_the_same_for_new_and_existing_emails(
     client: Client, other_client: Client, existing_user: User
 ) -> None:
-    new_user_response = _request_code(client, NEW_USER_EMAIL)
-    existing_user_response = _request_code(other_client, existing_user.email)
+    new_user_response = request_login_code(client, NEW_USER_EMAIL)
+    existing_user_response = request_login_code(other_client, existing_user.email)
 
     assert new_user_response.status_code == existing_user_response.status_code
     assert new_user_response.json() == existing_user_response.json()
@@ -227,9 +218,9 @@ def test_request_code_response_is_the_same_for_new_and_existing_emails(
 
 def test_code_requests_for_new_email_are_rate_limited(client: Client) -> None:
     for _ in range(3):
-        _request_code(client, NEW_USER_EMAIL)
+        request_login_code(client, NEW_USER_EMAIL)
 
-    response = _request_code(client, NEW_USER_EMAIL)
+    response = request_login_code(client, NEW_USER_EMAIL)
 
     assert response.status_code == 400
     assert response.json()["errors"][0]["code"] == "too_many_login_attempts"
@@ -242,14 +233,14 @@ def test_request_code_for_deactivated_user_matches_new_email_response(
     existing_user.is_active = False
     existing_user.save(update_fields=["is_active"])
 
-    new_user_response = _request_code(client, NEW_USER_EMAIL)
+    new_user_response = request_login_code(client, NEW_USER_EMAIL)
     mail.outbox.clear()
-    deactivated_user_response = _request_code(other_client, existing_user.email)
+    deactivated_user_response = request_login_code(other_client, existing_user.email)
 
     assert deactivated_user_response.status_code == new_user_response.status_code
     assert deactivated_user_response.json() == new_user_response.json()
     assert _count_users_with_email(existing_user.email) == 1
-    assert not _email_contains_code(mail.outbox[-1])
+    assert not _email_contains_login_code(mail.outbox[-1])
 
 
 def test_request_code_logs_in_existing_user_matched_case_insensitively(
@@ -257,12 +248,12 @@ def test_request_code_logs_in_existing_user_matched_case_insensitively(
 ) -> None:
     User.objects.create_user(email="Alice@example.com")
 
-    _request_code(client, "alice@example.com")
+    request_login_code(client, "alice@example.com")
 
     assert _count_users_with_email("alice@example.com") == 1
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == ["alice@example.com"]
-    assert _email_contains_code(mail.outbox[0])
+    assert _email_contains_login_code(mail.outbox[0])
 
 
 def test_request_code_when_user_creation_races_sends_code_to_winning_user(
@@ -273,7 +264,7 @@ def test_request_code_when_user_creation_races_sends_code_to_winning_user(
     losing request must still send a login code to the user the other request
     created, with the usual response, instead of erroring or sending nothing.
     """
-    new_user_response = _request_code(client, NEW_USER_EMAIL)
+    new_user_response = request_login_code(client, NEW_USER_EMAIL)
 
     def raise_integrity_error(request: HttpRequest, email: str) -> User:
         # Simulate losing the race: the other request's user lands first.
@@ -281,12 +272,12 @@ def test_request_code_when_user_creation_races_sends_code_to_winning_user(
         raise IntegrityError
 
     monkeypatch.setattr("users.views._create_unverified_user", raise_integrity_error)
-    raced_user_response = _request_code(other_client, "raced@example.com")
+    raced_user_response = request_login_code(other_client, "raced@example.com")
 
     assert raced_user_response.status_code == new_user_response.status_code
     assert raced_user_response.json() == new_user_response.json()
     assert mail.outbox[-1].to == ["raced@example.com"]
-    assert _email_contains_code(mail.outbox[-1])
+    assert _email_contains_login_code(mail.outbox[-1])
 
 
 def test_verified_user_gets_login_code_email_when_another_user_has_unverified_address(
@@ -299,7 +290,7 @@ def test_verified_user_gets_login_code_email_when_another_user_has_unverified_ad
         user=other, email=existing_user.email, verified=False, primary=False
     )
 
-    _request_code(client, existing_user.email)
+    request_login_code(client, existing_user.email)
 
     assert len(mail.outbox) == 1
     assert _is_login_code_email(mail.outbox[0])
@@ -308,7 +299,7 @@ def test_verified_user_gets_login_code_email_when_another_user_has_unverified_ad
 def test_login_for_existing_user_creates_session(
     client: Client, existing_user: User
 ) -> None:
-    response = _login(client, existing_user.email)
+    response = log_in_by_code(client, existing_user.email)
 
     assert response.status_code == 200
     payload = response.json()
@@ -316,10 +307,10 @@ def test_login_for_existing_user_creates_session(
 
 
 def test_login_code_email_wording(client: Client, existing_user: User) -> None:
-    _request_code(client, existing_user.email)
+    request_login_code(client, existing_user.email)
 
     message = mail.outbox[-1]
-    code = _extract_code_from_email()
+    code = code_from_last_email(LOGIN_CODE_PATTERN)
     assert message.subject == LOGIN_CODE_EMAIL_SUBJECT
     assert message.body == (
         "Your cardcase login code is:\n"
@@ -333,9 +324,9 @@ def test_login_code_email_wording(client: Client, existing_user: User) -> None:
 def test_requesting_code_while_authenticated_returns_current_session(
     client: Client, existing_user: User
 ) -> None:
-    _login(client, existing_user.email)
+    log_in_by_code(client, existing_user.email)
 
-    response = _request_code(client, existing_user.email)
+    response = request_login_code(client, existing_user.email)
 
     assert response.status_code == 200
     assert response.json()["meta"]["is_authenticated"] is True
@@ -344,35 +335,35 @@ def test_requesting_code_while_authenticated_returns_current_session(
 def test_new_code_request_invalidates_previous_code(
     client: Client, existing_user: User
 ) -> None:
-    _request_code(client, existing_user.email)
-    stale_code = _extract_code_from_email()
+    request_login_code(client, existing_user.email)
+    stale_code = code_from_last_email(LOGIN_CODE_PATTERN)
 
-    _request_code(client, existing_user.email)
+    request_login_code(client, existing_user.email)
 
-    response = _confirm_code(client, stale_code)
+    response = confirm_login_code(client, stale_code)
     assert response.status_code == 400
 
 
 def test_code_resend_issues_new_code_and_invalidates_previous(
     client: Client, existing_user: User
 ) -> None:
-    _request_code(client, existing_user.email)
-    stale_code = _extract_code_from_email()
+    request_login_code(client, existing_user.email)
+    stale_code = code_from_last_email(LOGIN_CODE_PATTERN)
 
     response = _resend_code(client)
 
     assert response.status_code == 200
-    assert _extract_code_from_email() != stale_code
-    assert _confirm_code(client, stale_code).status_code == 400
+    assert code_from_last_email(LOGIN_CODE_PATTERN) != stale_code
+    assert confirm_login_code(client, stale_code).status_code == 400
 
 
 def test_fourth_code_request_in_one_minute_is_rate_limited(
     client: Client, existing_user: User
 ) -> None:
     for _ in range(3):
-        _request_code(client, existing_user.email)
+        request_login_code(client, existing_user.email)
 
-    response = _request_code(client, existing_user.email)
+    response = request_login_code(client, existing_user.email)
 
     assert response.status_code == 400
     assert response.json()["errors"][0]["code"] == "too_many_login_attempts"
@@ -381,24 +372,24 @@ def test_fourth_code_request_in_one_minute_is_rate_limited(
 def test_exceeding_max_login_attempts_locks_out_even_the_correct_code(
     client: Client, existing_user: User
 ) -> None:
-    _request_code(client, existing_user.email)
-    real_code = _extract_code_from_email()
+    request_login_code(client, existing_user.email)
+    real_code = code_from_last_email(LOGIN_CODE_PATTERN)
 
     for _ in range(allauth_settings.LOGIN_BY_CODE_MAX_ATTEMPTS + 1):
-        response = _confirm_code(client, "000000")
+        response = confirm_login_code(client, "000000")
 
     assert response.status_code == 409
-    assert _confirm_code(client, real_code).status_code == 409
+    assert confirm_login_code(client, real_code).status_code == 409
 
 
 def test_code_expires_after_timeout(client: Client, existing_user: User) -> None:
-    _request_code(client, existing_user.email)
-    code = _extract_code_from_email()
+    request_login_code(client, existing_user.email)
+    code = code_from_last_email(LOGIN_CODE_PATTERN)
 
     with time_machine.travel(
         timedelta(seconds=allauth_settings.LOGIN_BY_CODE_TIMEOUT + 1), tick=True
     ):
-        response = _confirm_code(client, code)
+        response = confirm_login_code(client, code)
 
     assert response.status_code == 409
     assert get_session(client).status_code != 200
@@ -431,7 +422,7 @@ def test_signup_verification_email_wording(client: Client) -> None:
     _signup(client, NEW_USER_EMAIL)
 
     message = mail.outbox[-1]
-    code = _extract_code_from_email()
+    code = code_from_last_email(SIGNUP_CODE_PATTERN)
     assert message.subject == WELCOME_EMAIL_SUBJECT
     assert message.body == (
         "Welcome to cardcase!\n"
@@ -445,7 +436,7 @@ def test_signup_verification_email_wording(client: Client) -> None:
 
 
 def test_signup_code_email_does_not_escape_email(client: Client) -> None:
-    _request_code(client, "o'neil@example.com")
+    request_login_code(client, "o'neil@example.com")
 
     assert "verify o'neil@example.com and" in mail.outbox[-1].body
 
@@ -471,7 +462,7 @@ def test_exceeding_max_verify_attempts_locks_out_even_the_correct_code(
     client: Client,
 ) -> None:
     _signup(client, NEW_USER_EMAIL)
-    real_code = _extract_code_from_email()
+    real_code = code_from_last_email(SIGNUP_CODE_PATTERN)
 
     for _ in range(allauth_settings.EMAIL_VERIFICATION_BY_CODE_MAX_ATTEMPTS + 1):
         response = _verify_email(client, "ZZZZ-ZZZZ")
@@ -484,13 +475,13 @@ def test_resend_email_verification_issues_new_code_and_invalidates_previous(
     client: Client,
 ) -> None:
     _signup(client, NEW_USER_EMAIL)
-    stale_code = _extract_code_from_email()
+    stale_code = code_from_last_email(SIGNUP_CODE_PATTERN)
 
     with time_machine.travel(
         timedelta(seconds=EMAIL_VERIFICATION_RESEND_RATE_LIMIT_SECONDS + 1), tick=True
     ):
         response = _resend_email_verification(client)
-        new_code = _extract_code_from_email()
+        new_code = code_from_last_email(SIGNUP_CODE_PATTERN)
 
         assert response.status_code == 200
         assert new_code != stale_code
@@ -498,7 +489,7 @@ def test_resend_email_verification_issues_new_code_and_invalidates_previous(
 
 
 def test_logout_invalidates_the_session(client: Client, existing_user: User) -> None:
-    _login(client, existing_user.email)
+    log_in_by_code(client, existing_user.email)
     assert get_session(client).status_code == 200
 
     response = _logout(client)
@@ -525,7 +516,7 @@ def test_logout_invalidates_the_session(client: Client, existing_user: User) -> 
     ],
 )
 def test_unused_headless_routes_are_not_exposed(client: Client, path: str) -> None:
-    assert get(client, path).status_code == 404
+    assert auth.get(client, path).status_code == 404
 
 
 def test_app_client_is_not_mounted(client: Client) -> None:
