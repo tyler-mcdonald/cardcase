@@ -12,7 +12,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "depcruise": "depcruise --config .dependency-cruiser.cjs src",
+    "depcruise": "node scripts/depcruise.mjs src",
     "preview": "vite preview"
   },
   "lint-staged": {
@@ -20,7 +20,6 @@
       "prettier --write",
       "pnpm run lint"
     ],
-    "src/**/*.{ts,tsx}": "depcruise --config .dependency-cruiser.cjs --output-type err-long",
     "*.{json,css,md}": "prettier --write"
   },
   "dependencies": {

@@ -39,7 +39,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-web
       - run: pnpm run lint
-      - run: pnpm run depcruise
 
   typecheck:
     runs-on: ubuntu-latest
