@@ -16,6 +16,7 @@ from pytest_django import Settings
 from tests.client import AUTH_BASE, ApiResponse, get_session, scoped
 from users.checks import check_frontend_url_configured_for_signup
 from users.models import User
+from users.services import create_verified_user
 
 _client = scoped(AUTH_BASE)
 get = _client.get
@@ -129,11 +130,7 @@ def _count_users_with_email(email: str) -> int:
 
 @pytest.fixture
 def existing_user(db: None) -> User:
-    user = User.objects.create_user(email="existing@example.com")
-    EmailAddress.objects.create(
-        user=user, email=user.email, verified=True, primary=True
-    )
-    return user
+    return create_verified_user("existing@example.com")
 
 
 @pytest.mark.django_db

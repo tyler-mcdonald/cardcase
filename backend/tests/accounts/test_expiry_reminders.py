@@ -14,6 +14,7 @@ from accounts.models import Account
 from accounts.reminders import ReminderRun, send_expiry_reminders
 from tests.accounts.factories import create_account
 from users.models import User
+from users.services import add_verified_primary_email
 
 pytestmark = pytest.mark.django_db
 
@@ -28,9 +29,7 @@ def _frozen_time() -> Iterator[None]:
 
 
 def _verify(user: User) -> User:
-    EmailAddress.objects.create(
-        user=user, email=user.email, verified=True, primary=True
-    )
+    add_verified_primary_email(user)
     return user
 
 
