@@ -125,14 +125,10 @@ def test_create_account_with_zero_or_omitted_initial_balance_creates_no_transact
     assert not Transaction.objects.filter(account_id=response.json()["id"]).exists()
 
 
+@pytest.mark.usefixtures("fail_transaction_create")
 def test_create_account_is_rolled_back_when_initial_transaction_fails(
-    auth_client: Client, user: User, monkeypatch: pytest.MonkeyPatch
+    auth_client: Client, user: User
 ) -> None:
-    def fail(*args: object, **kwargs: object) -> None:
-        raise DatabaseError("boom")
-
-    monkeypatch.setattr(Transaction.objects, "create", fail)
-
     with pytest.raises(DatabaseError):
         post(auth_client, ACCOUNTS_URL, {**ACCOUNT_PAYLOAD, "initial_balance": "10.00"})
 
@@ -781,14 +777,9 @@ def test_update_balance_saves_other_fields_together(
 
 
 def test_update_is_rolled_back_when_balance_adjustment_fails(
-    auth_client: Client, user: User, monkeypatch: pytest.MonkeyPatch
+    auth_client: Client, user: User, fail_transaction_create: None
 ) -> None:
     account = create_account(user, name="Amazon")
-
-    def fail(*args: object, **kwargs: object) -> None:
-        raise DatabaseError("boom")
-
-    monkeypatch.setattr(Transaction.objects, "create", fail)
 
     with pytest.raises(DatabaseError):
         patch(auth_client, account_url(account.id), {"balance": "10.00", "name": "New"})

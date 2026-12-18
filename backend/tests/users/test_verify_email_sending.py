@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -24,14 +25,11 @@ def test_verify_email_sending_sends_to_override_address() -> None:
 
 
 def test_verify_email_sending_raises_when_send_fails(
-    monkeypatch: pytest.MonkeyPatch,
+    fail_email_send: Callable[[str | None], None],
 ) -> None:
-    def fail(self: EmailBackend, messages: Any) -> int:
-        raise RuntimeError("domain not verified")
+    fail_email_send(None)
 
-    monkeypatch.setattr(EmailBackend, "send_messages", fail)
-
-    with pytest.raises(CommandError, match="domain not verified"):
+    with pytest.raises(CommandError, match="send failed"):
         call_command("verify_email_sending")
 
 

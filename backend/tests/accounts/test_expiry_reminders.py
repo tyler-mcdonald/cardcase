@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from io import StringIO
 from typing import Any
@@ -59,17 +59,6 @@ def interleaved_due_accounts(owner: User, other_user: User) -> dict[str, set[str
         other_user.email: {"Other March 5", "Other March 8", "Other March 25"},
         third.email: {"Third March 7", "Third March 20"},
     }
-
-
-def _fail_sends(monkeypatch: pytest.MonkeyPatch, failing_email: str) -> None:
-    original = EmailBackend.send_messages
-
-    def send(self: EmailBackend, messages: Any) -> int:
-        if any(failing_email in message.to for message in messages):
-            raise RuntimeError("send failed")
-        return original(self, messages)
-
-    monkeypatch.setattr(EmailBackend, "send_messages", send)
 
 
 @pytest.mark.parametrize("expires_on", [TODAY, date(2026, 4, 3)])
@@ -233,12 +222,15 @@ def test_each_email_lists_only_its_users_accounts(
 
 
 def test_failed_send_is_counted_and_does_not_stop_others(
-    owner: User, other_user: User, monkeypatch: pytest.MonkeyPatch
+    owner: User,
+    other_user: User,
+    monkeypatch: pytest.MonkeyPatch,
+    fail_email_send: Callable[[str | None], None],
 ) -> None:
     _verify(other_user)
     create_account(owner, expires_on=TODAY)
     create_account(other_user, expires_on=TODAY)
-    _fail_sends(monkeypatch, owner.email)
+    fail_email_send(owner.email)
 
     assert send_expiry_reminders() == ReminderRun(sent=1, failed=1)
     assert mail.outbox[0].to == [other_user.email]
@@ -296,12 +288,12 @@ def test_command_prints_counts(owner: User) -> None:
 
 
 def test_command_fails_after_sending_the_rest_when_a_reminder_fails(
-    owner: User, other_user: User, monkeypatch: pytest.MonkeyPatch
+    owner: User, other_user: User, fail_email_send: Callable[[str | None], None]
 ) -> None:
     _verify(other_user)
     create_account(owner, expires_on=TODAY)
     create_account(other_user, expires_on=TODAY)
-    _fail_sends(monkeypatch, owner.email)
+    fail_email_send(owner.email)
     out = StringIO()
 
     with pytest.raises(CommandError, match="1 expiry reminder emails failed"):
