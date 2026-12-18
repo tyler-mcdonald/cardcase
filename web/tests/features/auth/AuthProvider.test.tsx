@@ -18,16 +18,14 @@ import {
   startDemo,
   updateMe,
 } from "@/features/auth/api";
-import {
-  SESSION_CHANNEL_NAME,
-  USER_CHANGED_MESSAGE,
-} from "@/features/auth/session-channel";
+import { USER_CHANGED_MESSAGE } from "@/features/auth/session-channel";
 import { TestProviders } from "@tests/TestProviders";
 import {
   makeUser,
   sessionResponse,
   TEST_USER,
 } from "@tests/features/auth/fixtures";
+import { closeOtherTabs, openOtherTab } from "@tests/features/auth/other-tab";
 
 vi.mock("@/features/auth/api");
 
@@ -300,16 +298,8 @@ describe("AuthProvider", () => {
   });
 
   describe("across tabs", () => {
-    const otherTabs: BroadcastChannel[] = [];
-
-    function openOtherTab() {
-      const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
-      otherTabs.push(channel);
-      return channel;
-    }
-
     afterEach(() => {
-      otherTabs.splice(0).forEach((channel) => channel.close());
+      closeOtherTabs();
       vi.unstubAllGlobals();
     });
 

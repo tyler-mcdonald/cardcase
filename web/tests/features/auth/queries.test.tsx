@@ -9,10 +9,7 @@ import {
 } from "@/features/auth/queries";
 import { allAccountsQuery } from "@/features/accounts/queries";
 import { confirmLoginCode, deleteMe, logout } from "@/features/auth/api";
-import {
-  SESSION_CHANNEL_NAME,
-  USER_CHANGED_MESSAGE,
-} from "@/features/auth/session-channel";
+import { USER_CHANGED_MESSAGE } from "@/features/auth/session-channel";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { TestProviders } from "@tests/TestProviders";
 import {
@@ -20,6 +17,11 @@ import {
   sessionResponse,
   TEST_USER,
 } from "@tests/features/auth/fixtures";
+import {
+  closeOtherTabs,
+  listenAsOtherTab,
+  openOtherTab,
+} from "@tests/features/auth/other-tab";
 
 vi.mock("@/features/auth/api");
 
@@ -41,19 +43,7 @@ function mockLogoutSuccess() {
   mockedLogout.mockResolvedValueOnce(sessionResponse(null));
 }
 
-const otherTabs: BroadcastChannel[] = [];
-
-function listenAsOtherTab() {
-  const channel = new BroadcastChannel(SESSION_CHANNEL_NAME);
-  otherTabs.push(channel);
-  const received: unknown[] = [];
-  channel.addEventListener("message", (event) => received.push(event.data));
-  return received;
-}
-
-afterEach(() => {
-  otherTabs.splice(0).forEach((channel) => channel.close());
-});
+afterEach(closeOtherTabs);
 
 describe("auth queries", () => {
   it("clears other session-prefixed queries on logout", async () => {
@@ -111,9 +101,7 @@ describe("auth queries", () => {
     result.current.hook.mutate("123456");
 
     await waitFor(() => expect(result.current.hook.isSuccess).toBe(true));
-    const sentinel = new BroadcastChannel(SESSION_CHANNEL_NAME);
-    otherTabs.push(sentinel);
-    sentinel.postMessage("sentinel");
+    openOtherTab().postMessage("sentinel");
     await waitFor(() => expect(received).toContain("sentinel"));
     expect(received).toEqual(["sentinel"]);
   });
