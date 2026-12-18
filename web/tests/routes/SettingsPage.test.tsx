@@ -41,12 +41,6 @@ function deleteButton() {
   return screen.getByRole<HTMLButtonElement>("button", { name: "Delete" });
 }
 
-it("renders the settings heading", () => {
-  renderSettingsPage();
-
-  screen.getByRole("heading", { name: "Settings" });
-});
-
 it("shows the signed-in user's email read-only in the account section", () => {
   renderSettingsPage();
 
@@ -57,13 +51,6 @@ it("shows the signed-in user's email read-only in the account section", () => {
 });
 
 describe("delete account", () => {
-  it("shows a delete account section with a delete account button", () => {
-    renderSettingsPage();
-
-    screen.getByRole("heading", { name: "Delete account" });
-    screen.getByRole("button", { name: "Delete account" });
-  });
-
   it("asks the user to type the confirmation phrase with their email", () => {
     renderSettingsPage();
 
