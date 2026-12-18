@@ -8,6 +8,8 @@ from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import ValidationError
 from django.db import models
 
+DEMO_EMAIL_DOMAIN = "demo.invalid"
+
 
 @cache
 def _time_zone_names() -> frozenset[str]:

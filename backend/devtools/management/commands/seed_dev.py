@@ -3,12 +3,9 @@ from typing import Any
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
-from demo.seed_data import (
-    GENERATED_SPENDS_PER_ACCOUNT,
-    get_or_create_seed_user,
-    seed_accounts_and_transactions,
-)
-from devtools.dataset import DEV_DATASET
+from demo.seed_data import seed_accounts_and_transactions
+from devtools.dataset import DEV_DATASET, GENERATED_SPENDS_PER_ACCOUNT
+from devtools.services import get_or_create_seed_user
 from users.models import User
 
 

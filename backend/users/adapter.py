@@ -8,8 +8,7 @@ from django.conf import settings
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.http import HttpRequest
 
-from demo.services import DEMO_EMAIL_DOMAIN
-from users.models import User
+from users.models import DEMO_EMAIL_DOMAIN, User
 
 LOGIN_CODE_EMAIL_TEMPLATE = "account/email/login_code"
 SIGNUP_WELCOME_EMAIL_TEMPLATE = "account/email/email_confirmation_signup"
