@@ -5,9 +5,12 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { invalidateTransactionsAndAccounts } from "@/features/transactions/queries";
 import { ignoreNotFound } from "@/lib/api/errors";
 import { toPage } from "@/lib/api/pagination";
+import {
+  ACCOUNTS_QUERY_KEY,
+  invalidateAccountsAndTransactions,
+} from "@/lib/api/query-keys";
 import {
   createAccount,
   deleteAccount,
@@ -16,8 +19,6 @@ import {
   updateAccount,
 } from "./api";
 import type { AccountUpdate } from "./types";
-
-const ACCOUNTS_QUERY_KEY = ["accounts"] as const;
 
 function invalidateAccounts(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY });
@@ -51,7 +52,7 @@ export function useUpdateAccount() {
   return useMutation({
     mutationFn: ({ id, changes }: { id: string; changes: AccountUpdate }) =>
       updateAccount(id, changes),
-    onSettled: () => invalidateTransactionsAndAccounts(queryClient),
+    onSettled: () => invalidateAccountsAndTransactions(queryClient),
   });
 }
 
