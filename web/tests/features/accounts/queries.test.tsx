@@ -1,5 +1,5 @@
-import { renderHook, waitFor } from "@testing-library/react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { waitFor } from "@testing-library/react";
+import type { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
   accountsQuery,
@@ -17,20 +17,12 @@ import { toPage } from "@/lib/api/pagination";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { makeTransaction } from "@tests/features/transactions/factories";
 import { makePage } from "@tests/lib/api/factories";
-import { TestProviders } from "@tests/TestProviders";
+import { renderWithQueryClient } from "@tests/render";
 
 vi.mock("@/features/accounts/api");
 
 const ACCOUNTS_KEY = accountsQuery(1).queryKey;
 const TRANSACTIONS_KEY = transactionsQuery({ page: 1 }).queryKey;
-
-/** Renders a hook alongside the query client it uses. */
-function renderWithQueryClient<T>(useHook: () => T) {
-  return renderHook(
-    () => ({ hook: useHook(), queryClient: useQueryClient() }),
-    { wrapper: TestProviders },
-  );
-}
 
 /** Caches a page of accounts and a page of transactions. */
 function seedCaches(queryClient: QueryClient) {

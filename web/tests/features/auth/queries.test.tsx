@@ -1,5 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   sessionQuery,
@@ -11,7 +10,7 @@ import { allAccountsQuery } from "@/features/accounts/queries";
 import { confirmLoginCode, deleteMe, logout } from "@/features/auth/api";
 import { announceUserChange } from "@/features/auth/session-channel";
 import { makeAccount } from "@tests/features/accounts/factories";
-import { TestProviders } from "@tests/TestProviders";
+import { renderWithQueryClient } from "@tests/render";
 import {
   makeUser,
   sessionResponse,
@@ -27,13 +26,6 @@ const mockedDeleteMe = vi.mocked(deleteMe);
 
 const CACHED_ACCOUNTS_KEY = allAccountsQuery().queryKey;
 const SESSION_KEY = sessionQuery().queryKey;
-
-function renderWithQueryClient<T>(useHook: () => T) {
-  return renderHook(
-    () => ({ hook: useHook(), queryClient: useQueryClient() }),
-    { wrapper: TestProviders },
-  );
-}
 
 function mockLogoutSuccess() {
   mockedLogout.mockResolvedValueOnce(sessionResponse(null));
