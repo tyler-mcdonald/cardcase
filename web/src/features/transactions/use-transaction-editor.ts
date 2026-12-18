@@ -1,7 +1,11 @@
 import { useState } from "react";
 import type { EditTarget, Transaction } from "./types";
 
-export type NewTransactionEditor = { kind: "new"; key: number; asModal: boolean };
+export type NewTransactionEditor = {
+  kind: "new";
+  key: number;
+  asModal: boolean;
+};
 type EditTransactionRowEditor = { kind: "edit"; asModal: false } & EditTarget;
 type EditTransactionModalEditor = { kind: "edit"; asModal: true; id: string };
 type Editor =
