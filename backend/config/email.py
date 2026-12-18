@@ -13,5 +13,6 @@ def send_templated_mail(
     send_mail(
         subject=" ".join(subject.splitlines()).strip(),
         message=render_to_string(f"{template_prefix}_message.txt", context),
+        from_email=None,
         recipient_list=recipient_list,
     )
