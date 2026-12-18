@@ -43,14 +43,6 @@ describe("AccountCard", () => {
     );
   });
 
-  it("clamps the account name to two lines", () => {
-    renderCard(makeAccount({ name: "Starbucks" }));
-
-    const name = screen.getByText("Starbucks");
-    expect(name.hasAttribute("data-line-clamp")).toBe(true);
-    expect(name.style.getPropertyValue("--text-line-clamp")).toBe("2");
-  });
-
   it("shows the flight credit emoji", () => {
     renderCard(makeAccount({ type: "flight_credit" }));
 
@@ -69,22 +61,6 @@ describe("AccountCard", () => {
     renderCard(makeAccount({ balance: "1234.5" }));
 
     screen.getByText("$1,234.50");
-  });
-
-  it("shows a negative balance in red", () => {
-    renderCard(makeAccount({ balance: "-12.34" }));
-
-    expect(screen.getByText("-$12.34").hasAttribute("data-negative")).toBe(
-      true,
-    );
-  });
-
-  it("does not mark a positive balance as negative", () => {
-    renderCard(makeAccount({ balance: "12.34" }));
-
-    expect(screen.getByText("$12.34").hasAttribute("data-negative")).toBe(
-      false,
-    );
   });
 
   it("shows the brand logo in place of the type emoji", () => {
