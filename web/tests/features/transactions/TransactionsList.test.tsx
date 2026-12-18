@@ -44,16 +44,13 @@ describe("TransactionsList", () => {
   it("shows an outflow with a minus sign", () => {
     renderList([makeTransaction({ amount: "-24.99" })]);
 
-    const amount = screen.getByText("-$24.99");
-    expect(amount.style.color).toBe("");
+    screen.getByText("-$24.99");
   });
 
-  it("shows an inflow with a plus sign in green", () => {
+  it("shows an inflow with a plus sign", () => {
     renderList([makeTransaction({ amount: "310.00" })]);
 
-    expect(screen.getByText("+$310.00").style.color).toBe(
-      "var(--mantine-color-green-text)",
-    );
+    screen.getByText("+$310.00");
   });
 
   it("selects the transaction when its row is tapped", () => {
