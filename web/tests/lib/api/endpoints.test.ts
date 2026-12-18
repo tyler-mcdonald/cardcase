@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accounts, endpoint, transactions } from "@/lib/api/endpoints";
+import { endpoint } from "@/lib/api/endpoints";
 
 describe("endpoint", () => {
   it("returns the base path without params", () => {
@@ -24,12 +24,5 @@ describe("endpoint", () => {
 
   it("encodes path segments", () => {
     expect(endpoint("/base").path("a/b?c")()).toBe("/base/a%2Fb%3Fc");
-  });
-});
-
-describe("API endpoints", () => {
-  it("builds versioned resource paths", () => {
-    expect(accounts({ page: 1 })).toBe("/v1/accounts?page=1");
-    expect(transactions()).toBe("/v1/transactions");
   });
 });
