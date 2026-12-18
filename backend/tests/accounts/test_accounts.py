@@ -25,10 +25,11 @@ from tests.client import csrf_token
 from tests.concurrency import send_concurrently
 from users.models import User
 
+pytestmark = pytest.mark.django_db
+
 DEFAULT_PAGE_SIZE = settings.REST_FRAMEWORK["PAGE_SIZE"]
 
 
-@pytest.mark.django_db
 def test_create_account_success(auth_client: Client, user: User) -> None:
     response = post(
         auth_client,
@@ -54,7 +55,6 @@ def test_create_account_success(auth_client: Client, user: User) -> None:
     assert account.user == user
 
 
-@pytest.mark.django_db
 def test_create_account_defaults_expires_on_to_null(
     auth_client: Client,
 ) -> None:
@@ -68,7 +68,6 @@ def test_create_account_defaults_expires_on_to_null(
     assert response.json()["expires_on"] is None
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     "payload",
     [
@@ -89,7 +88,6 @@ def test_create_account_validation_errors(
     assert not Account.objects.filter(user=user).exists()
 
 
-@pytest.mark.django_db
 def test_create_account_with_initial_balance_creates_transaction(
     auth_client: Client,
 ) -> None:
@@ -110,7 +108,6 @@ def test_create_account_with_initial_balance_creates_transaction(
     ]
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("extra", [{}, {"initial_balance": "0"}])
 def test_create_account_with_zero_or_omitted_initial_balance_creates_no_transaction(
     auth_client: Client, extra: dict[str, str]
@@ -124,7 +121,6 @@ def test_create_account_with_zero_or_omitted_initial_balance_creates_no_transact
     assert not Transaction.objects.filter(account_id=response.json()["id"]).exists()
 
 
-@pytest.mark.django_db
 def test_create_account_is_rolled_back_when_initial_transaction_fails(
     auth_client: Client, user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -143,7 +139,6 @@ def test_create_account_is_rolled_back_when_initial_transaction_fails(
     assert not Account.objects.filter(user=user).exists()
 
 
-@pytest.mark.django_db
 def test_update_rejects_initial_balance(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
@@ -155,7 +150,6 @@ def test_update_rejects_initial_balance(auth_client: Client, user: User) -> None
     assert get(auth_client, f"/accounts/{account.id}").json()["balance"] == "0.00"
 
 
-@pytest.mark.django_db
 def test_initial_balance_transaction_can_be_edited_and_deleted(
     auth_client: Client,
 ) -> None:
@@ -174,7 +168,6 @@ def test_initial_balance_transaction_can_be_edited_and_deleted(
     assert get(auth_client, f"/accounts/{account_id}").json()["balance"] == "0.00"
 
 
-@pytest.mark.django_db
 def test_create_account_below_limit_succeeds(auth_client: Client, user: User) -> None:
     create_accounts(user, MAX_ACCOUNTS_PER_USER - 1)
 
@@ -184,7 +177,6 @@ def test_create_account_below_limit_succeeds(auth_client: Client, user: User) ->
     assert Account.objects.filter(user=user).count() == MAX_ACCOUNTS_PER_USER
 
 
-@pytest.mark.django_db
 def test_create_account_at_limit_is_rejected(auth_client: Client, user: User) -> None:
     create_accounts(user, MAX_ACCOUNTS_PER_USER)
 
@@ -209,7 +201,6 @@ def test_concurrent_creates_do_not_exceed_limit(user: User) -> None:
     assert Account.objects.filter(user=user).count() == MAX_ACCOUNTS_PER_USER
 
 
-@pytest.mark.django_db
 def test_soft_deleted_accounts_do_not_count_toward_limit(
     auth_client: Client, user: User
 ) -> None:
@@ -221,7 +212,6 @@ def test_soft_deleted_accounts_do_not_count_toward_limit(
     assert response.status_code == 201
 
 
-@pytest.mark.django_db
 def test_other_users_accounts_do_not_count_toward_limit(
     auth_client: Client, other_user: User
 ) -> None:
@@ -232,7 +222,6 @@ def test_other_users_accounts_do_not_count_toward_limit(
     assert response.status_code == 201
 
 
-@pytest.mark.django_db
 def test_update_account_at_limit_succeeds(auth_client: Client, user: User) -> None:
     accounts = create_accounts(user, MAX_ACCOUNTS_PER_USER)
 
@@ -241,7 +230,6 @@ def test_update_account_at_limit_succeeds(auth_client: Client, user: User) -> No
     assert response.status_code == 200
 
 
-@pytest.mark.django_db
 def test_list_only_returns_own_accounts(
     auth_client: Client, user: User, other_user: User
 ) -> None:
@@ -255,7 +243,6 @@ def test_list_only_returns_own_accounts(
     assert [r["id"] for r in results] == [str(mine.id)]
 
 
-@pytest.mark.django_db
 def test_retrieve_own_account(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
@@ -265,7 +252,6 @@ def test_retrieve_own_account(auth_client: Client, user: User) -> None:
     assert response.json()["id"] == str(account.id)
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("field", "api_value", "model_attr", "model_value"),
     [
@@ -295,7 +281,6 @@ def test_update_account_fields(
 BRAND_ACCOUNT = {"name": "Amazon", "type": "gift_card", "initial_balance": "0"}
 
 
-@pytest.mark.django_db
 def test_create_account_saves_lowercased_brand_domain(
     auth_client: Client, user: User
 ) -> None:
@@ -308,7 +293,6 @@ def test_create_account_saves_lowercased_brand_domain(
     assert Account.objects.get(user=user).brand_domain == "amazon.com"
 
 
-@pytest.mark.django_db
 def test_update_account_saves_lowercased_brand_domain(
     auth_client: Client, user: User
 ) -> None:
@@ -324,7 +308,6 @@ def test_update_account_saves_lowercased_brand_domain(
     assert account.brand_domain == "delta.com"
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     "brand_domain",
     [
@@ -348,7 +331,6 @@ def test_create_account_rejects_invalid_brand_domain(
     assert not Account.objects.filter(user=user).exists()
 
 
-@pytest.mark.django_db
 def test_update_account_rejects_invalid_brand_domain(
     auth_client: Client, user: User
 ) -> None:
@@ -363,7 +345,6 @@ def test_update_account_rejects_invalid_brand_domain(
     assert account.brand_domain == "amazon.com"
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("payload", [{}, {"brand_domain": ""}])
 def test_create_account_allows_empty_brand_domain(
     auth_client: Client, user: User, payload: dict[str, str]
@@ -375,7 +356,6 @@ def test_create_account_allows_empty_brand_domain(
     assert Account.objects.get(user=user).brand_domain == ""
 
 
-@pytest.mark.django_db
 def test_update_account_clears_brand_domain(auth_client: Client, user: User) -> None:
     account = create_account(user, brand_domain="amazon.com")
 
@@ -387,7 +367,6 @@ def test_update_account_clears_brand_domain(auth_client: Client, user: User) -> 
     assert account.brand_domain == ""
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("new_type", ["flight_credit", "gift_card"])
 def test_update_rejects_type_field(
     auth_client: Client, user: User, new_type: str
@@ -401,7 +380,6 @@ def test_update_rejects_type_field(
     assert account.type == Account.Type.GIFT_CARD
 
 
-@pytest.mark.django_db
 def test_put_is_not_allowed(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
@@ -415,7 +393,6 @@ def test_put_is_not_allowed(auth_client: Client, user: User) -> None:
     assert response.status_code == 405
 
 
-@pytest.mark.django_db
 def test_delete_soft_deletes_and_hides_account(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
@@ -429,7 +406,6 @@ def test_delete_soft_deletes_and_hides_account(auth_client: Client, user: User) 
     assert Account.all_objects.filter(id=account.id).exists()
 
 
-@pytest.mark.django_db
 def test_soft_deleted_account_excluded_from_list(
     auth_client: Client, user: User
 ) -> None:
@@ -441,7 +417,6 @@ def test_soft_deleted_account_excluded_from_list(
     assert response.json()["results"] == []
 
 
-@pytest.mark.django_db
 def test_cannot_retrieve_another_users_account(
     auth_client: Client, other_user: User
 ) -> None:
@@ -452,7 +427,6 @@ def test_cannot_retrieve_another_users_account(
     assert response.status_code == 404
 
 
-@pytest.mark.django_db
 def test_cannot_update_another_users_account(
     auth_client: Client, other_user: User
 ) -> None:
@@ -465,7 +439,6 @@ def test_cannot_update_another_users_account(
     assert account.name != "Hijacked"
 
 
-@pytest.mark.django_db
 def test_cannot_delete_another_users_account(
     auth_client: Client, other_user: User
 ) -> None:
@@ -478,7 +451,6 @@ def test_cannot_delete_another_users_account(
     assert account.deleted_at is None
 
 
-@pytest.mark.django_db
 def test_create_account_ignores_user_in_body(
     auth_client: Client, user: User, other_user: User
 ) -> None:
@@ -498,7 +470,6 @@ def test_create_account_ignores_user_in_body(
     assert not Account.objects.filter(user=other_user).exists()
 
 
-@pytest.mark.django_db
 def test_update_account_ignores_user_in_body(
     auth_client: Client, user: User, other_user: User
 ) -> None:
@@ -516,7 +487,6 @@ def test_update_account_ignores_user_in_body(
     assert account.user == user
 
 
-@pytest.mark.django_db
 def test_cannot_update_soft_deleted_account(auth_client: Client, user: User) -> None:
     account = create_account(user, name="Original")
     account.soft_delete()
@@ -528,7 +498,6 @@ def test_cannot_update_soft_deleted_account(auth_client: Client, user: User) -> 
     assert account.name == "Original"
 
 
-@pytest.mark.django_db
 def test_cannot_change_soft_deleted_account_balance(
     auth_client: Client, user: User
 ) -> None:
@@ -541,7 +510,6 @@ def test_cannot_change_soft_deleted_account_balance(
     assert not Transaction.objects.filter(account=account).exists()
 
 
-@pytest.mark.django_db
 def test_cannot_delete_soft_deleted_account_again(
     auth_client: Client, user: User
 ) -> None:
@@ -572,7 +540,6 @@ def test_trailing_slash_urls_are_not_routed(client: Client) -> None:
     assert get(client, "/accounts/").status_code == 404
 
 
-@pytest.mark.django_db
 def test_list_pagination_covers_all_accounts_without_duplicates(
     auth_client: Client, user: User
 ) -> None:
@@ -609,7 +576,6 @@ def test_list_pagination_covers_all_accounts_without_duplicates(
     assert seen_ids == expected_ids
 
 
-@pytest.mark.django_db
 def test_list_page_size_at_limit_returns_all_accounts(
     auth_client: Client, user: User
 ) -> None:
@@ -622,7 +588,6 @@ def test_list_page_size_at_limit_returns_all_accounts(
     assert page["next"] is None
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("page_size", "expected_results"),
     [
@@ -647,7 +612,6 @@ def test_list_page_size(
     assert len(page["results"]) == expected_results
 
 
-@pytest.mark.django_db
 def test_deleting_user_cascades_to_soft_deleted_accounts(user: User) -> None:
     account = create_account(user)
     account.soft_delete()
@@ -657,7 +621,6 @@ def test_deleting_user_cascades_to_soft_deleted_accounts(user: User) -> None:
     assert not Account.all_objects.filter(id=account.id).exists()
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     "malformed_id",
     [
@@ -670,7 +633,6 @@ def test_malformed_id_returns_not_found(auth_client: Client, malformed_id: str) 
     assert get(auth_client, f"/accounts/{malformed_id}").status_code == 404
 
 
-@pytest.mark.django_db
 def test_account_without_transactions_has_zero_balance(
     auth_client: Client, user: User
 ) -> None:
@@ -681,7 +643,6 @@ def test_account_without_transactions_has_zero_balance(
     assert response.json()["balance"] == "0.00"
 
 
-@pytest.mark.django_db
 def test_balance_is_sum_of_transactions(auth_client: Client, user: User) -> None:
     account = create_account(user)
     create_transaction(account, amount="50.00")
@@ -696,7 +657,6 @@ def test_balance_is_sum_of_transactions(auth_client: Client, user: User) -> None
     assert {r["id"]: r["balance"] for r in listed}[str(account.id)] == "42.85"
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("amounts", "expected_balance"),
     [
@@ -723,7 +683,6 @@ def test_balance_sums_amounts(
     assert response.json()["balance"] == expected_balance
 
 
-@pytest.mark.django_db
 def test_negative_balance_is_returned_as_is(auth_client: Client, user: User) -> None:
     account = create_account(user)
     create_transaction(account, amount="-20.00")
@@ -733,7 +692,6 @@ def test_negative_balance_is_returned_as_is(auth_client: Client, user: User) -> 
     assert response.json()["balance"] == "-20.00"
 
 
-@pytest.mark.django_db
 def test_update_account_returns_balance(auth_client: Client, user: User) -> None:
     account = create_account(user)
     create_transaction(account, amount="30.00")
@@ -743,7 +701,6 @@ def test_update_account_returns_balance(auth_client: Client, user: User) -> None
     assert response.json()["balance"] == "30.00"
 
 
-@pytest.mark.django_db
 def test_create_account_rejects_balance(auth_client: Client) -> None:
     response = post(
         auth_client,
@@ -761,7 +718,6 @@ def test_create_account_rejects_balance(auth_client: Client) -> None:
     assert not Account.objects.exists()
 
 
-@pytest.mark.django_db
 def test_update_balance_adds_adjustment_for_the_difference(
     auth_client: Client, user: User
 ) -> None:
@@ -781,7 +737,6 @@ def test_update_balance_adds_adjustment_for_the_difference(
     ] == [(Decimal("-17.50"), "Manual Balance Adjustment", date(2026, 3, 4))]
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("balance", ["-25.00", "99999999.99", "-99999999.99"])
 def test_update_balance_accepts_any_balance_within_the_allowed_change(
     auth_client: Client, user: User, balance: str
@@ -802,7 +757,6 @@ def test_max_transaction_amount_matches_amount_field() -> None:
     assert amount.exponent == -field.decimal_places
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     "balance", ["100000000.00", "-100000000.00", "1e30", "1" * 31, "-" + "9" * 40]
 )
@@ -822,7 +776,6 @@ def test_update_rejects_too_large_balance_without_saving(
     assert not Transaction.objects.filter(account=account).exists()
 
 
-@pytest.mark.django_db
 def test_update_balance_limits_change_relative_to_current_balance(
     auth_client: Client, user: User
 ) -> None:
@@ -835,7 +788,6 @@ def test_update_balance_limits_change_relative_to_current_balance(
     assert "balance" in response.json()
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("payload", [{"balance": "30.00"}, {"balance": "30"}, {}])
 def test_update_with_unchanged_or_omitted_balance_creates_no_transaction(
     auth_client: Client, user: User, payload: dict[str, str]
@@ -853,7 +805,6 @@ def test_update_with_unchanged_or_omitted_balance_creates_no_transaction(
     assert Transaction.objects.filter(account=account).count() == 1
 
 
-@pytest.mark.django_db
 def test_update_balance_saves_other_fields_together(
     auth_client: Client, user: User
 ) -> None:
@@ -868,7 +819,6 @@ def test_update_balance_saves_other_fields_together(
     assert response.json()["balance"] == "10.00"
 
 
-@pytest.mark.django_db
 def test_update_is_rolled_back_when_balance_adjustment_fails(
     auth_client: Client, user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -912,7 +862,6 @@ def test_concurrent_balance_updates_do_not_lose_an_update(user: User) -> None:
     ]
 
 
-@pytest.mark.django_db
 def test_repeated_balance_update_records_one_adjustment(
     auth_client: Client, user: User
 ) -> None:
@@ -924,7 +873,6 @@ def test_repeated_balance_update_records_one_adjustment(
     assert Transaction.objects.filter(account=account).count() == 1
 
 
-@pytest.mark.django_db
 def test_balance_adjustment_can_be_renamed(auth_client: Client, user: User) -> None:
     account = create_account(user)
     patch(auth_client, f"/accounts/{account.id}", {"balance": "10.00"})
@@ -940,7 +888,6 @@ def test_balance_adjustment_can_be_renamed(auth_client: Client, user: User) -> N
     assert response.json()["description"] == "Refund"
 
 
-@pytest.mark.django_db
 def test_balance_reflects_transaction_changes(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
@@ -965,7 +912,6 @@ def test_balance_reflects_transaction_changes(auth_client: Client, user: User) -
     assert balance() == "0.00"
 
 
-@pytest.mark.django_db
 def test_list_balance_avoids_n_plus_one_queries(
     auth_client: Client, user: User
 ) -> None:

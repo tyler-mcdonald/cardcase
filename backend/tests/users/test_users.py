@@ -17,6 +17,8 @@ from tests.client import AUTH_BASE, ApiResponse, get_session, scoped
 from users.checks import check_frontend_url_configured_for_signup
 from users.models import User
 
+pytestmark = pytest.mark.django_db
+
 _client = scoped(AUTH_BASE)
 get = _client.get
 post = _client.post
@@ -136,7 +138,6 @@ def existing_user(db: None) -> User:
     return user
 
 
-@pytest.mark.django_db
 def test_request_code_for_unknown_email_does_not_create_user_or_send_code_when_signup_disabled(
     client: Client, settings: Settings
 ) -> None:
@@ -150,7 +151,6 @@ def test_request_code_for_unknown_email_does_not_create_user_or_send_code_when_s
     assert response.status_code == 401
 
 
-@pytest.mark.django_db
 def test_request_code_for_new_email_creates_unverified_user_and_sends_welcome_code(
     client: Client,
 ) -> None:
@@ -164,7 +164,6 @@ def test_request_code_for_new_email_creates_unverified_user_and_sends_welcome_co
     assert _email_contains_code(mail.outbox[0])
 
 
-@pytest.mark.django_db
 def test_confirming_code_for_new_email_verifies_email_and_creates_session(
     client: Client,
 ) -> None:
@@ -175,7 +174,6 @@ def test_confirming_code_for_new_email_verifies_email_and_creates_session(
     assert EmailAddress.objects.get(email=NEW_USER_EMAIL).verified
 
 
-@pytest.mark.django_db
 def test_resending_code_for_new_email_sends_welcome_email(client: Client) -> None:
     _request_code(client, NEW_USER_EMAIL)
 
@@ -185,7 +183,6 @@ def test_resending_code_for_new_email_sends_welcome_email(client: Client) -> Non
     assert _is_welcome_email(mail.outbox[-1])
 
 
-@pytest.mark.django_db
 def test_request_code_for_new_email_in_mixed_case_sends_welcome_code(
     client: Client,
 ) -> None:
@@ -197,7 +194,6 @@ def test_request_code_for_new_email_in_mixed_case_sends_welcome_code(
     assert _email_contains_code(mail.outbox[0])
 
 
-@pytest.mark.django_db
 def test_unverified_user_gets_login_code_email_when_signup_disabled(
     client: Client, settings: Settings
 ) -> None:
@@ -213,7 +209,6 @@ def test_unverified_user_gets_login_code_email_when_signup_disabled(
     assert _is_login_code_email(mail.outbox[0])
 
 
-@pytest.mark.django_db
 def test_existing_user_gets_login_code_email(
     client: Client, existing_user: User
 ) -> None:
@@ -223,7 +218,6 @@ def test_existing_user_gets_login_code_email(
     assert _is_login_code_email(mail.outbox[0])
 
 
-@pytest.mark.django_db
 def test_request_code_response_is_the_same_for_new_and_existing_emails(
     client: Client, other_client: Client, existing_user: User
 ) -> None:
@@ -234,7 +228,6 @@ def test_request_code_response_is_the_same_for_new_and_existing_emails(
     assert new_user_response.json() == existing_user_response.json()
 
 
-@pytest.mark.django_db
 def test_code_requests_for_new_email_are_rate_limited(client: Client) -> None:
     for _ in range(3):
         _request_code(client, NEW_USER_EMAIL)
@@ -246,7 +239,6 @@ def test_code_requests_for_new_email_are_rate_limited(client: Client) -> None:
     assert _count_users_with_email(NEW_USER_EMAIL) == 1
 
 
-@pytest.mark.django_db
 def test_request_code_for_deactivated_user_matches_new_email_response(
     client: Client, other_client: Client, existing_user: User
 ) -> None:
@@ -263,7 +255,6 @@ def test_request_code_for_deactivated_user_matches_new_email_response(
     assert not _email_contains_code(mail.outbox[-1])
 
 
-@pytest.mark.django_db
 def test_request_code_logs_in_existing_user_matched_case_insensitively(
     client: Client,
 ) -> None:
@@ -277,7 +268,6 @@ def test_request_code_logs_in_existing_user_matched_case_insensitively(
     assert _email_contains_code(mail.outbox[0])
 
 
-@pytest.mark.django_db
 def test_request_code_when_user_creation_races_sends_code_to_winning_user(
     client: Client, other_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -302,7 +292,6 @@ def test_request_code_when_user_creation_races_sends_code_to_winning_user(
     assert _email_contains_code(mail.outbox[-1])
 
 
-@pytest.mark.django_db
 def test_verified_user_gets_login_code_email_when_another_user_has_unverified_address(
     client: Client, existing_user: User
 ) -> None:
@@ -319,7 +308,6 @@ def test_verified_user_gets_login_code_email_when_another_user_has_unverified_ad
     assert _is_login_code_email(mail.outbox[0])
 
 
-@pytest.mark.django_db
 def test_login_for_existing_user_creates_session(
     client: Client, existing_user: User
 ) -> None:
@@ -330,7 +318,6 @@ def test_login_for_existing_user_creates_session(
     assert payload["data"]["user"]["id"]
 
 
-@pytest.mark.django_db
 def test_login_code_email_wording(client: Client, existing_user: User) -> None:
     _request_code(client, existing_user.email)
 
@@ -346,7 +333,6 @@ def test_login_code_email_wording(client: Client, existing_user: User) -> None:
     )
 
 
-@pytest.mark.django_db
 def test_requesting_code_while_authenticated_returns_current_session(
     client: Client, existing_user: User
 ) -> None:
@@ -358,7 +344,6 @@ def test_requesting_code_while_authenticated_returns_current_session(
     assert response.json()["meta"]["is_authenticated"] is True
 
 
-@pytest.mark.django_db
 def test_new_code_request_invalidates_previous_code(
     client: Client, existing_user: User
 ) -> None:
@@ -371,7 +356,6 @@ def test_new_code_request_invalidates_previous_code(
     assert response.status_code == 400
 
 
-@pytest.mark.django_db
 def test_code_resend_issues_new_code_and_invalidates_previous(
     client: Client, existing_user: User
 ) -> None:
@@ -385,7 +369,6 @@ def test_code_resend_issues_new_code_and_invalidates_previous(
     assert _confirm_code(client, stale_code).status_code == 400
 
 
-@pytest.mark.django_db
 def test_fourth_code_request_in_one_minute_is_rate_limited(
     client: Client, existing_user: User
 ) -> None:
@@ -398,7 +381,6 @@ def test_fourth_code_request_in_one_minute_is_rate_limited(
     assert response.json()["errors"][0]["code"] == "too_many_login_attempts"
 
 
-@pytest.mark.django_db
 def test_exceeding_max_login_attempts_locks_out_even_the_correct_code(
     client: Client, existing_user: User
 ) -> None:
@@ -412,7 +394,6 @@ def test_exceeding_max_login_attempts_locks_out_even_the_correct_code(
     assert _confirm_code(client, real_code).status_code == 409
 
 
-@pytest.mark.django_db
 def test_code_expires_after_timeout(client: Client, existing_user: User) -> None:
     _request_code(client, existing_user.email)
     code = _extract_code_from_email()
@@ -426,7 +407,6 @@ def test_code_expires_after_timeout(client: Client, existing_user: User) -> None
     assert get_session(client).status_code != 200
 
 
-@pytest.mark.django_db
 def test_signup_endpoint_forbidden_when_signup_disabled(
     client: Client, settings: Settings
 ) -> None:
@@ -438,7 +418,6 @@ def test_signup_endpoint_forbidden_when_signup_disabled(
     assert not _new_user_exists()
 
 
-@pytest.mark.django_db
 def test_signup_endpoint_creates_unverified_user_pending_email_verification(
     client: Client,
 ) -> None:
@@ -451,7 +430,6 @@ def test_signup_endpoint_creates_unverified_user_pending_email_verification(
     assert "verify_email" in flow_ids
 
 
-@pytest.mark.django_db
 def test_signup_verification_email_wording(client: Client) -> None:
     _signup(client, NEW_USER_EMAIL)
 
@@ -469,14 +447,12 @@ def test_signup_verification_email_wording(client: Client) -> None:
     )
 
 
-@pytest.mark.django_db
 def test_signup_code_email_does_not_escape_email(client: Client) -> None:
     _request_code(client, "o'neil@example.com")
 
     assert "verify o'neil@example.com and" in mail.outbox[-1].body
 
 
-@pytest.mark.django_db
 def test_signup_then_verify_email_grants_session(client: Client) -> None:
     response = _signup_and_verify(client, NEW_USER_EMAIL)
 
@@ -485,7 +461,6 @@ def test_signup_then_verify_email_grants_session(client: Client) -> None:
     assert get_session(client).status_code == 200
 
 
-@pytest.mark.django_db
 def test_verify_email_with_wrong_code_is_rejected(client: Client) -> None:
     _signup(client, NEW_USER_EMAIL)
 
@@ -495,7 +470,6 @@ def test_verify_email_with_wrong_code_is_rejected(client: Client) -> None:
     assert get_session(client).status_code == 401
 
 
-@pytest.mark.django_db
 def test_exceeding_max_verify_attempts_locks_out_even_the_correct_code(
     client: Client,
 ) -> None:
@@ -509,7 +483,6 @@ def test_exceeding_max_verify_attempts_locks_out_even_the_correct_code(
     assert _verify_email(client, real_code).status_code == 409
 
 
-@pytest.mark.django_db
 def test_resend_email_verification_issues_new_code_and_invalidates_previous(
     client: Client,
 ) -> None:
@@ -527,7 +500,6 @@ def test_resend_email_verification_issues_new_code_and_invalidates_previous(
         assert _verify_email(client, stale_code).status_code == 400
 
 
-@pytest.mark.django_db
 def test_logout_invalidates_the_session(client: Client, existing_user: User) -> None:
     _login(client, existing_user.email)
     assert get_session(client).status_code == 200
@@ -539,7 +511,6 @@ def test_logout_invalidates_the_session(client: Client, existing_user: User) -> 
     assert get_session(client).status_code == 401
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     "path",
     [
@@ -560,14 +531,12 @@ def test_unused_headless_routes_are_not_exposed(client: Client, path: str) -> No
     assert get(client, path).status_code == 404
 
 
-@pytest.mark.django_db
 def test_app_client_is_not_mounted(client: Client) -> None:
     response = client.get("/_allauth/app/v1/auth/session")
 
     assert response.status_code == 404
 
 
-@pytest.mark.django_db
 def test_django_admin_is_not_mounted(client: Client) -> None:
     response = client.get("/admin/")
 
