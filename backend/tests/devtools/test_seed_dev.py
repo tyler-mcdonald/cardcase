@@ -5,9 +5,8 @@ from pytest_django import Settings
 
 from accounts.models import Account, Transaction
 from devtools.dataset import DEV_DATASET
-from tests.client import page_size
 from tests.auth import log_in_by_code
-from tests.client import get_session
+from tests.client import get_session, page_size
 from users.models import User
 
 EMAIL = "dev@example.com"
