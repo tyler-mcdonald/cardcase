@@ -9,9 +9,7 @@ from django.utils import timezone
 
 from accounts.models import Account, Transaction
 from users.models import User
-from users.services import create_verified_user, find_user_by_email
 
-GENERATED_SPENDS_PER_ACCOUNT = 17
 GENERATED_SPEND_CENTS_RANGE = (100, 2000)
 GENERATED_SPEND_DAYS_AGO_RANGE = (0, 120)
 GENERATED_SPENDS_RANDOM_SEED = 0
@@ -38,10 +36,6 @@ class SeedAccount:
 class SeedResult:
     account_count: int = 0
     transaction_count: int = 0
-
-
-def get_or_create_seed_user(email: str) -> User:
-    return find_user_by_email(email) or create_verified_user(email)
 
 
 @transaction.atomic

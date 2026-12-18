@@ -1,6 +1,8 @@
 from accounts.models import Account
 from demo.seed_data import SeedAccount, SeedTransaction
 
+GENERATED_SPENDS_PER_ACCOUNT = 17
+
 DEV_DATASET = (
     SeedAccount(
         name="Amazon",
