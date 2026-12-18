@@ -27,6 +27,9 @@ lint-staged.
 - `features/<feature>/queries.ts` — wraps `api.ts` functions in `queryOptions` or
   `useMutation`. The only file in a feature that imports from its `api.ts`, and only its
   own feature's `api.ts` — never another feature's.
+- `lib/api/query-keys.ts` — query keys and cache refreshes that more than one feature's
+  `queries.ts` needs, such as refreshing accounts and transactions together after a write.
+  A feature's `queries.ts` imports these instead of another feature's `queries.ts`.
 - Components — call only `queries.ts` hooks/options. Never call `request`, a feature's
   `api.ts`, or `fetch` directly.
 

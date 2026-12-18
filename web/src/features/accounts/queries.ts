@@ -3,13 +3,13 @@ import {
   queryOptions,
   useMutation,
   useQueryClient,
-  type QueryClient,
 } from "@tanstack/react-query";
 import { ignoreNotFound } from "@/lib/api/errors";
 import { toPage } from "@/lib/api/pagination";
 import {
   ACCOUNTS_QUERY_KEY,
   invalidateAccountsAndTransactions,
+  TRANSACTIONS_QUERY_KEY,
 } from "@/lib/api/query-keys";
 import {
   createAccount,
@@ -19,10 +19,6 @@ import {
   updateAccount,
 } from "./api";
 import type { AccountUpdate } from "./types";
-
-function invalidateAccounts(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY });
-}
 
 export function accountsQuery(page: number) {
   return queryOptions({
@@ -43,7 +39,7 @@ export function useCreateAccount() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createAccount,
-    onSuccess: () => invalidateAccounts(queryClient),
+    onSuccess: () => invalidateAccountsAndTransactions(queryClient),
   });
 }
 
@@ -61,7 +57,11 @@ export function useDeleteAccount() {
   return useMutation({
     mutationFn: (id: string) => ignoreNotFound(deleteAccount(id)),
     onSettled: () => {
-      void invalidateAccounts(queryClient);
+      queryClient.removeQueries({
+        queryKey: TRANSACTIONS_QUERY_KEY,
+        type: "inactive",
+      });
+      void invalidateAccountsAndTransactions(queryClient);
     },
   });
 }
