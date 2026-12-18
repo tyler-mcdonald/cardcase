@@ -10,6 +10,8 @@ from tests.accounts.factories import create_account, create_transaction
 from tests.client import csrf_token
 from users.models import User
 
+pytestmark = pytest.mark.django_db
+
 INVALID_AMOUNTS = ["100000000.00", "-100000000.00", "1.001"]
 
 MALFORMED_IDS = [
@@ -27,7 +29,6 @@ def transaction_detail_url(account: Account, transaction: Transaction) -> str:
     return f"/accounts/{account.id}/transactions/{transaction.id}"
 
 
-@pytest.mark.django_db
 def test_create_transaction_success(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
@@ -57,7 +58,6 @@ def test_create_transaction_success(auth_client: Client, user: User) -> None:
     assert transaction.account == account
 
 
-@pytest.mark.django_db
 def test_create_transaction_without_description_defaults_to_empty(
     auth_client: Client, user: User
 ) -> None:
@@ -73,7 +73,6 @@ def test_create_transaction_without_description_defaults_to_empty(
     assert response.json()["description"] == ""
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     "payload",
     [
@@ -93,7 +92,6 @@ def test_create_transaction_validation_errors(
     assert response.status_code == 400
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("amount", INVALID_AMOUNTS)
 def test_create_transaction_rejects_invalid_amount(
     auth_client: Client, user: User, amount: str
@@ -111,7 +109,6 @@ def test_create_transaction_rejects_invalid_amount(
     assert not Transaction.objects.filter(account=account).exists()
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("amount", INVALID_AMOUNTS)
 def test_update_transaction_rejects_invalid_amount(
     auth_client: Client, user: User, amount: str
@@ -129,7 +126,6 @@ def test_update_transaction_rejects_invalid_amount(
     assert transaction.amount == Decimal("10.00")
 
 
-@pytest.mark.django_db
 def test_create_transaction_at_max_amount_succeeds(
     auth_client: Client, user: User
 ) -> None:
@@ -145,7 +141,6 @@ def test_create_transaction_at_max_amount_succeeds(
     assert response.json()["amount"] == str(MAX_TRANSACTION_AMOUNT)
 
 
-@pytest.mark.django_db
 def test_create_transaction_for_another_users_account_returns_404(
     auth_client: Client, other_user: User
 ) -> None:
@@ -161,7 +156,6 @@ def test_create_transaction_for_another_users_account_returns_404(
     assert not Transaction.objects.filter(account=account).exists()
 
 
-@pytest.mark.django_db
 def test_create_transaction_for_nonexistent_account_returns_404(
     auth_client: Client,
 ) -> None:
@@ -174,7 +168,6 @@ def test_create_transaction_for_nonexistent_account_returns_404(
     assert response.status_code == 404
 
 
-@pytest.mark.django_db
 def test_retrieve_own_transaction(auth_client: Client, user: User) -> None:
     account = create_account(user)
     transaction = create_transaction(account)
@@ -185,7 +178,6 @@ def test_retrieve_own_transaction(auth_client: Client, user: User) -> None:
     assert response.json()["id"] == str(transaction.id)
 
 
-@pytest.mark.django_db
 def test_cannot_retrieve_transaction_on_another_users_account(
     auth_client: Client, other_user: User
 ) -> None:
@@ -197,7 +189,6 @@ def test_cannot_retrieve_transaction_on_another_users_account(
     assert response.status_code == 404
 
 
-@pytest.mark.django_db
 def test_cannot_retrieve_transaction_via_a_different_owned_account(
     auth_client: Client, user: User
 ) -> None:
@@ -210,7 +201,6 @@ def test_cannot_retrieve_transaction_via_a_different_owned_account(
     assert response.status_code == 404
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("field", "api_value", "model_value"),
     [
@@ -239,7 +229,6 @@ def test_update_transaction_fields(
     assert getattr(transaction, field) == model_value
 
 
-@pytest.mark.django_db
 def test_cannot_update_transaction_on_another_users_account(
     auth_client: Client, other_user: User
 ) -> None:
@@ -257,7 +246,6 @@ def test_cannot_update_transaction_on_another_users_account(
     assert str(transaction.amount) == "10.00"
 
 
-@pytest.mark.django_db
 def test_cannot_update_transaction_via_a_different_owned_account(
     auth_client: Client, user: User
 ) -> None:
@@ -276,7 +264,6 @@ def test_cannot_update_transaction_via_a_different_owned_account(
     assert str(transaction.amount) == "10.00"
 
 
-@pytest.mark.django_db
 def test_create_transaction_ignores_account_in_body(
     auth_client: Client, user: User, other_user: User
 ) -> None:
@@ -299,7 +286,6 @@ def test_create_transaction_ignores_account_in_body(
     assert not Transaction.objects.filter(account=other_account).exists()
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("target_owner", ["same_user", "other_user"])
 def test_update_transaction_ignores_account_in_body(
     auth_client: Client, user: User, other_user: User, target_owner: str
@@ -321,7 +307,6 @@ def test_update_transaction_ignores_account_in_body(
     assert transaction.account == account
 
 
-@pytest.mark.django_db
 def test_put_is_not_allowed(auth_client: Client, user: User) -> None:
     account = create_account(user)
     transaction = create_transaction(account)
@@ -336,7 +321,6 @@ def test_put_is_not_allowed(auth_client: Client, user: User) -> None:
     assert response.status_code == 405
 
 
-@pytest.mark.django_db
 def test_list_for_account_is_not_allowed(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
@@ -345,7 +329,6 @@ def test_list_for_account_is_not_allowed(auth_client: Client, user: User) -> Non
     assert response.status_code == 405
 
 
-@pytest.mark.django_db
 def test_delete_hard_deletes_transaction(auth_client: Client, user: User) -> None:
     account = create_account(user)
     transaction = create_transaction(account)
@@ -356,7 +339,6 @@ def test_delete_hard_deletes_transaction(auth_client: Client, user: User) -> Non
     assert not Transaction.objects.filter(id=transaction.id).exists()
 
 
-@pytest.mark.django_db
 def test_cannot_delete_transaction_on_another_users_account(
     auth_client: Client, other_user: User
 ) -> None:
@@ -369,7 +351,6 @@ def test_cannot_delete_transaction_on_another_users_account(
     assert Transaction.objects.filter(id=transaction.id).exists()
 
 
-@pytest.mark.django_db
 def test_cannot_delete_transaction_via_a_different_owned_account(
     auth_client: Client, user: User
 ) -> None:
@@ -383,7 +364,6 @@ def test_cannot_delete_transaction_via_a_different_owned_account(
     assert Transaction.objects.filter(id=transaction.id).exists()
 
 
-@pytest.mark.django_db
 def test_deleting_account_cascades_to_transactions(user: User) -> None:
     account = create_account(user)
     transaction = create_transaction(account)
@@ -393,7 +373,6 @@ def test_deleting_account_cascades_to_transactions(user: User) -> None:
     assert not Transaction.objects.filter(id=transaction.id).exists()
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("case", ["create", "retrieve", "update", "delete"])
 def test_transaction_endpoints_404_after_account_soft_deleted(
     auth_client: Client, user: User, case: str
@@ -428,13 +407,11 @@ def test_post_without_csrf_token_is_rejected(client: Client, user: User) -> None
     assert response.status_code == 403
 
 
-@pytest.mark.django_db
 def test_trailing_slash_urls_are_not_routed(auth_client: Client, user: User) -> None:
     account = create_account(user)
     assert get(auth_client, f"/accounts/{account.id}/transactions/").status_code == 404
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("malformed_id", MALFORMED_IDS)
 def test_malformed_account_id_returns_not_found(
     auth_client: Client, malformed_id: str
@@ -447,7 +424,6 @@ def test_malformed_account_id_returns_not_found(
     assert response.status_code == 404
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("malformed_id", MALFORMED_IDS)
 def test_malformed_transaction_id_returns_not_found(
     auth_client: Client, user: User, malformed_id: str

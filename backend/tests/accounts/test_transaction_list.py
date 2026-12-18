@@ -10,8 +10,9 @@ from tests.accounts.factories import create_account, create_transaction
 from tests.client import ids, result_ids, results
 from users.models import User
 
+pytestmark = pytest.mark.django_db
 
-@pytest.mark.django_db
+
 def test_list_all_returns_own_transactions_across_accounts(
     auth_client: Client, user: User, other_user: User
 ) -> None:
@@ -25,7 +26,6 @@ def test_list_all_returns_own_transactions_across_accounts(
     assert set(result_ids(response)) == set(ids(first, second))
 
 
-@pytest.mark.django_db
 def test_list_all_excludes_soft_deleted_accounts(
     auth_client: Client, user: User
 ) -> None:
@@ -39,7 +39,6 @@ def test_list_all_excludes_soft_deleted_accounts(
     assert result_ids(response) == ids(kept)
 
 
-@pytest.mark.django_db
 def test_list_all_orders_by_date_then_account_name_then_newest_created(
     auth_client: Client, user: User
 ) -> None:
@@ -57,7 +56,6 @@ def test_list_all_orders_by_date_then_account_name_then_newest_created(
     )
 
 
-@pytest.mark.django_db
 def test_list_all_includes_account_summary(auth_client: Client, user: User) -> None:
     account = create_account(user, name="Delta", type=Account.Type.FLIGHT_CREDIT)
     create_transaction(account)
@@ -71,7 +69,6 @@ def test_list_all_includes_account_summary(auth_client: Client, user: User) -> N
     }
 
 
-@pytest.mark.django_db
 def test_list_all_is_paginated(
     auth_client: Client, user: User, settings: Settings
 ) -> None:
@@ -92,7 +89,6 @@ def test_list_all_is_paginated(
     assert page_2.json()["next"] is None
 
 
-@pytest.mark.django_db
 def test_list_filters_to_one_account(auth_client: Client, user: User) -> None:
     account = create_account(user, name="Amazon")
     kept = create_transaction(account)
@@ -104,7 +100,6 @@ def test_list_filters_to_one_account(auth_client: Client, user: User) -> None:
     assert result_ids(response) == ids(kept)
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize("path", ["/transactions", "/transactions?account="])
 def test_list_without_account_filter_is_unchanged(
     auth_client: Client, user: User, path: str
@@ -118,7 +113,6 @@ def test_list_without_account_filter_is_unchanged(
     assert set(result_ids(response)) == set(ids(first, second))
 
 
-@pytest.mark.django_db
 def test_list_filtered_by_other_users_account_is_empty(
     auth_client: Client, user: User, other_user: User
 ) -> None:
@@ -132,7 +126,6 @@ def test_list_filtered_by_other_users_account_is_empty(
     assert result_ids(response) == []
 
 
-@pytest.mark.django_db
 def test_list_filtered_by_deleted_account_is_empty(
     auth_client: Client, user: User
 ) -> None:
@@ -146,7 +139,6 @@ def test_list_filtered_by_deleted_account_is_empty(
     assert result_ids(response) == []
 
 
-@pytest.mark.django_db
 def test_list_filtered_by_malformed_account_id_is_rejected(
     auth_client: Client,
 ) -> None:
@@ -156,7 +148,6 @@ def test_list_filtered_by_malformed_account_id_is_rejected(
     assert "account" in response.json()
 
 
-@pytest.mark.django_db
 def test_list_filtered_by_account_is_paginated(
     auth_client: Client, user: User, settings: Settings
 ) -> None:
@@ -178,7 +169,6 @@ def test_list_filtered_by_account_is_paginated(
     assert page_2.json()["next"] is None
 
 
-@pytest.mark.django_db
 def test_list_avoids_n_plus_one_queries(auth_client: Client, user: User) -> None:
     account = create_account(user)
     create_transaction(account)
