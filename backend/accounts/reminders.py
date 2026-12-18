@@ -6,11 +6,10 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db.models import Exists, OuterRef, QuerySet
-from django.template.loader import render_to_string
 from django.utils import timezone
 
+from config.email import send_templated_mail
 from users.models import User
 
 from .models import Account, ExpiryReminder
@@ -66,14 +65,8 @@ def _send_reminder_to(user: User, accounts: list[Account]) -> bool:
 
 def _send_reminder_email(user: User, accounts: list[Account]) -> None:
     """Email the user a reminder listing the accounts."""
-    context = _reminder_context(accounts)
-    send_mail(
-        subject=render_to_string(
-            "accounts/email/expiry_reminder_subject.txt", context
-        ).strip(),
-        message=render_to_string("accounts/email/expiry_reminder_message.txt", context),
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[user.email],
+    send_templated_mail(
+        "accounts/email/expiry_reminder", _reminder_context(accounts), [user.email]
     )
 
 
