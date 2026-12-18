@@ -5,7 +5,10 @@ import { CreateAccountModal } from "@/features/accounts/CreateAccountModal";
 import { searchBrands } from "@/features/brands/api";
 import { ApiError, GENERIC_ERROR } from "@/lib/api/errors";
 import { renderWithProviders } from "@tests/render";
-import { enableBrandSearch, pickBrand } from "@tests/features/brands/search";
+import {
+  enableBrandSearchWithFakeTimers,
+  pickBrand,
+} from "@tests/features/brands/search";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { mockMobileViewport } from "@tests/viewport";
 
@@ -62,8 +65,7 @@ describe("CreateAccountModal", () => {
   });
 
   it("links the picked brand", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    enableBrandSearch();
+    enableBrandSearchWithFakeTimers();
     mockedSearchBrands.mockResolvedValue([
       { name: "Starbucks", domain: "starbucks.com" },
     ]);
@@ -81,8 +83,7 @@ describe("CreateAccountModal", () => {
   });
 
   it("unlinks the brand when the name is typed over", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    enableBrandSearch();
+    enableBrandSearchWithFakeTimers();
     mockedSearchBrands.mockResolvedValue([
       { name: "Starbucks", domain: "starbucks.com" },
     ]);

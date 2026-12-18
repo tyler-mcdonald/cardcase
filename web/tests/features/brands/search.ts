@@ -5,9 +5,14 @@ import type { SearchResult } from "@/features/brands/api";
 const SEARCH_DEBOUNCE_MS = 300;
 
 /** Turns on brand search by giving it a client ID. */
-/** Turns on brand search by giving it a client ID. */
-export function enableBrandSearch() {
+function enableBrandSearch() {
   vi.stubEnv("VITE_BRANDFETCH_CLIENT_ID", "client-123");
+}
+
+/** Turns on brand search with fake timers, so tests can skip its delay. */
+export function enableBrandSearchWithFakeTimers() {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  enableBrandSearch();
 }
 
 function stubSearch(respond: (query: string) => SearchResult[] | undefined) {
@@ -41,13 +46,11 @@ export function searchedQueries(fetchMock: ReturnType<typeof stubBrandSearch>) {
 }
 
 /** Advances fake timers past the search delay after typing. */
-/** Advances fake timers past the search delay after typing. */
 export function waitOutSearchDebounce() {
   act(() => vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS));
 }
 
-/** Types a name, then picks the first suggested brand. Needs fake timers. */
-/** Types a name, then picks the first suggested brand. Needs fake timers. */
+/** Types a name, then picks the first suggested brand. Needs fake timers from `enableBrandSearchWithFakeTimers`. */
 export async function pickBrand(query: string) {
   fireEvent.change(screen.getByRole("textbox", { name: /^name/i }), {
     target: { value: query },

@@ -6,7 +6,10 @@ import type { Account } from "@/features/accounts/types";
 import { searchBrands } from "@/features/brands/api";
 import { ApiError, GENERIC_ERROR } from "@/lib/api/errors";
 import { renderWithProviders } from "@tests/render";
-import { enableBrandSearch, pickBrand } from "@tests/features/brands/search";
+import {
+  enableBrandSearchWithFakeTimers,
+  pickBrand,
+} from "@tests/features/brands/search";
 import { makeAccount } from "@tests/features/accounts/factories";
 import { mockMobileViewport } from "@tests/viewport";
 
@@ -288,8 +291,7 @@ describe("EditAccountModal", () => {
   });
 
   it("saves a newly picked brand", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    enableBrandSearch();
+    enableBrandSearchWithFakeTimers();
     mockedSearchBrands.mockResolvedValue([
       { name: "Delta Air Lines", domain: "delta.com" },
     ]);

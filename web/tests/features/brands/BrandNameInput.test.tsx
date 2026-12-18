@@ -260,8 +260,8 @@ describe("BrandNameInput", () => {
     renderInput();
 
     search("Zzz");
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await act(() => vi.runAllTimersAsync());
+    expect(fetchMock).toHaveBeenCalled();
 
     expect(screen.queryByRole("option")).toBeNull();
     expect(nameInput().getAttribute("aria-expanded")).not.toBe("true");
