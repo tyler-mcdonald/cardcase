@@ -5,6 +5,7 @@ from pytest_django import Settings
 
 from accounts.models import Account, Transaction
 from devtools.dataset import DEV_DATASET
+from tests.assertions import page_size
 from tests.auth import log_in_by_code
 from tests.client import get_session
 from users.models import User
@@ -41,13 +42,10 @@ def test_seed_dev_is_idempotent() -> None:
     assert Account.objects.count() == len(DEV_DATASET)
 
 
-def test_seed_dev_creates_more_than_one_page_of_transactions(
-    settings: Settings,
-) -> None:
+def test_seed_dev_creates_more_than_one_page_of_transactions() -> None:
     call_command("seed_dev", email=EMAIL)
 
-    page_size = settings.REST_FRAMEWORK["PAGE_SIZE"]
-    assert Transaction.objects.filter(account__user__email=EMAIL).count() > page_size
+    assert Transaction.objects.filter(account__user__email=EMAIL).count() > page_size()
 
 
 def test_seed_dev_does_not_duplicate_transactions() -> None:

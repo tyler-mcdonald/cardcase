@@ -1,8 +1,5 @@
 import pytest
-from django.db import connection
 from django.test import Client
-from django.test.utils import CaptureQueriesContext
-from pytest_django import Settings
 
 from accounts.models import Account
 from tests.accounts.client import get
@@ -12,6 +9,7 @@ from tests.accounts.factories import (
     create_transactions,
 )
 from tests.accounts.urls import TRANSACTIONS_URL
+from tests.assertions import assert_constant_query_count, assert_two_pages, page_size
 from tests.client import ids, result_ids, results
 from users.models import User
 
@@ -74,21 +72,10 @@ def test_list_all_includes_account_summary(auth_client: Client, user: User) -> N
     }
 
 
-def test_list_all_is_paginated(
-    auth_client: Client, user: User, settings: Settings
-) -> None:
-    page_size = settings.REST_FRAMEWORK["PAGE_SIZE"]
-    account = create_account(user)
-    create_transactions(account, page_size + 1)
+def test_list_all_is_paginated(auth_client: Client, user: User) -> None:
+    create_transactions(create_account(user), page_size() + 1)
 
-    page_1 = get(auth_client, TRANSACTIONS_URL)
-    assert page_1.json()["count"] == page_size + 1
-    assert len(results(page_1)) == page_size
-    assert page_1.json()["next"] is not None
-
-    page_2 = get(auth_client, f"{TRANSACTIONS_URL}?page=2")
-    assert len(results(page_2)) == 1
-    assert page_2.json()["next"] is None
+    assert_two_pages(auth_client, TRANSACTIONS_URL, page_size() + 1)
 
 
 def test_list_filters_to_one_account(auth_client: Client, user: User) -> None:
@@ -150,34 +137,26 @@ def test_list_filtered_by_malformed_account_id_is_rejected(
     assert "account" in response.json()
 
 
-def test_list_filtered_by_account_is_paginated(
-    auth_client: Client, user: User, settings: Settings
-) -> None:
-    page_size = settings.REST_FRAMEWORK["PAGE_SIZE"]
+def test_list_filtered_by_account_is_paginated(auth_client: Client, user: User) -> None:
     account = create_account(user, name="Amazon")
-    create_transactions(account, page_size + 1)
+    create_transactions(account, page_size() + 1)
     create_transaction(create_account(user, name="Delta"))
 
-    page_1 = get(auth_client, f"{TRANSACTIONS_URL}?account={account.id}")
-    assert page_1.json()["count"] == page_size + 1
-    assert len(results(page_1)) == page_size
-    assert page_1.json()["next"] is not None
-
-    page_2 = get(auth_client, f"{TRANSACTIONS_URL}?account={account.id}&page=2")
-    assert len(results(page_2)) == 1
-    assert page_2.json()["next"] is None
+    assert_two_pages(
+        auth_client, f"{TRANSACTIONS_URL}?account={account.id}", page_size() + 1
+    )
 
 
 def test_list_avoids_n_plus_one_queries(auth_client: Client, user: User) -> None:
     account = create_account(user)
     create_transaction(account)
-    with CaptureQueriesContext(connection) as one_transaction:
-        get(auth_client, TRANSACTIONS_URL)
 
-    for _ in range(5):
-        create_transaction(create_account(user))
-        create_transaction(account)
-    with CaptureQueriesContext(connection) as many_transactions:
-        get(auth_client, TRANSACTIONS_URL)
+    def add_transactions() -> None:
+        """Add transactions across new and existing accounts."""
+        for _ in range(5):
+            create_transaction(create_account(user))
+            create_transaction(account)
 
-    assert len(many_transactions) == len(one_transaction)
+    assert_constant_query_count(
+        lambda: get(auth_client, TRANSACTIONS_URL), add_transactions
+    )

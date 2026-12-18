@@ -4,10 +4,8 @@ from decimal import Decimal
 
 import pytest
 import time_machine
-from django.conf import settings
-from django.db import DatabaseError, connection
+from django.db import DatabaseError
 from django.test import Client
-from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from accounts.models import (
@@ -34,13 +32,14 @@ from tests.accounts.urls import (
     transaction_detail_url,
     transaction_list_url,
 )
+from tests.assertions import assert_constant_query_count, assert_two_pages, page_size
 from tests.client import API_BASE, csrf_token
 from tests.concurrency import send_concurrently
 from users.models import User
 
 pytestmark = pytest.mark.django_db
 
-DEFAULT_PAGE_SIZE = settings.REST_FRAMEWORK["PAGE_SIZE"]
+DEFAULT_PAGE_SIZE = page_size()
 
 
 def test_create_account_success(auth_client: Client, user: User) -> None:
@@ -532,26 +531,16 @@ def test_trailing_slash_urls_are_not_routed(client: Client) -> None:
 def test_list_pagination_covers_all_accounts_without_duplicates(
     auth_client: Client, user: User
 ) -> None:
-    accounts = create_accounts(user, 55)
+    total = page_size() + 5
+    accounts = create_accounts(user, total)
     # Force identical created_at across every row so the list ordering has to
     # rely on the -id tiebreaker instead of natural timestamp variance.
     Account.objects.filter(id__in=[a.id for a in accounts]).update(
         created_at=timezone.now()
     )
 
-    page_1 = get(auth_client, ACCOUNTS_URL).json()
-    assert page_1["count"] == 55
-    assert len(page_1["results"]) == 50
-    assert page_1["previous"] is None
-    assert page_1["next"] is not None
-
-    page_2 = get(auth_client, f"{ACCOUNTS_URL}?page=2").json()
-    assert len(page_2["results"]) == 5
-    assert page_2["next"] is None
-    assert page_2["previous"] is not None
-
-    seen_ids = [r["id"] for r in page_1["results"] + page_2["results"]]
-    assert len(seen_ids) == len(set(seen_ids)) == 55
+    seen_ids = [r["id"] for r in assert_two_pages(auth_client, ACCOUNTS_URL, total)]
+    assert len(seen_ids) == len(set(seen_ids)) == total
     assert set(seen_ids) == {str(a.id) for a in accounts}
 
     expected_ids = [
@@ -883,12 +872,10 @@ def test_list_balance_avoids_n_plus_one_queries(
     auth_client: Client, user: User
 ) -> None:
     create_transaction(create_account(user))
-    with CaptureQueriesContext(connection) as one_account:
-        get(auth_client, ACCOUNTS_URL)
 
-    for _ in range(5):
-        create_transaction(create_account(user))
-    with CaptureQueriesContext(connection) as many_accounts:
-        get(auth_client, ACCOUNTS_URL)
+    def add_accounts() -> None:
+        """Add accounts that each have a transaction."""
+        for _ in range(5):
+            create_transaction(create_account(user))
 
-    assert len(many_accounts) == len(one_account)
+    assert_constant_query_count(lambda: get(auth_client, ACCOUNTS_URL), add_accounts)
