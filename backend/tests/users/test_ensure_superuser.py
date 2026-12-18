@@ -1,19 +1,14 @@
-import re
-
 import pytest
 from allauth.account.models import EmailAddress
-from django.core import mail
 from django.core.management import CommandError, call_command
 from django.test import Client
 from pytest_django import Settings
 
-from tests.client import AUTH_BASE, get_session, scoped
+from tests.auth import log_in_by_code
+from tests.client import get_session
 from users.models import User
 
 EMAIL = "admin@example.com"
-CODE_PATTERN = re.compile(r"\d{6}")
-
-auth = scoped(AUTH_BASE)
 
 pytestmark = pytest.mark.django_db
 
@@ -103,10 +98,7 @@ def test_superuser_can_log_in_by_code_with_signup_closed(
     settings.ALLOW_SIGNUP = False
     call_command("ensure_superuser")
 
-    auth.post(client, "/auth/code/request", {"email": EMAIL})
-    match = CODE_PATTERN.search(str(mail.outbox[-1].body))
-    assert match is not None
-    auth.post(client, "/auth/code/confirm", {"code": match.group()})
+    log_in_by_code(client, EMAIL)
 
     assert get_session(client).status_code == 200
 
@@ -121,9 +113,6 @@ def test_superuser_with_mixed_case_email_can_log_in_by_code(
     assert User.objects.get().email == EMAIL
     assert EmailAddress.objects.get().email == EMAIL
 
-    auth.post(client, "/auth/code/request", {"email": "Admin@Example.com"})
-    match = CODE_PATTERN.search(str(mail.outbox[-1].body))
-    assert match is not None
-    auth.post(client, "/auth/code/confirm", {"code": match.group()})
+    log_in_by_code(client, "Admin@Example.com")
 
     assert get_session(client).status_code == 200
