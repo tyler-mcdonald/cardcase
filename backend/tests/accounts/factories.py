@@ -21,3 +21,13 @@ def create_transaction(account: Account, **overrides: object) -> Transaction:
     defaults: dict[str, object] = {"amount": "10.00", "occurred_on": "2026-01-01"}
     defaults.update(overrides)
     return Transaction.objects.create(account=account, **defaults)
+
+
+def create_transactions(account: Account, count: int) -> list[Transaction]:
+    """Bulk-create `count` transactions on `account`."""
+    return Transaction.objects.bulk_create(
+        [
+            Transaction(account=account, amount="1.00", occurred_on="2026-01-01")
+            for _ in range(count)
+        ]
+    )

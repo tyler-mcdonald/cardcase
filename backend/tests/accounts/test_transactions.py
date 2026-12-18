@@ -1,32 +1,22 @@
+import json
 from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 from django.test import Client
 
-from accounts.models import MAX_TRANSACTION_AMOUNT, Account, Transaction
+from accounts.models import MAX_TRANSACTION_AMOUNT, Transaction
 from tests.accounts.client import delete, get, patch, post
 from tests.accounts.factories import create_account, create_transaction
-from tests.client import csrf_token
+from tests.accounts.payloads import MALFORMED_IDS, TRANSACTION_PAYLOAD, without
+from tests.accounts.urls import transaction_detail_url, transaction_list_url
+from tests.client import API_BASE, csrf_token
 from users.models import User
 
 pytestmark = pytest.mark.django_db
 
 INVALID_AMOUNTS = ["100000000.00", "-100000000.00", "1.001"]
-
-MALFORMED_IDS = [
-    "not-a-uuid",
-    "12345",
-    "11111111-1111-1111-1111-11111111111",
-]
-
-
-def transaction_list_url(account: Account) -> str:
-    return f"/accounts/{account.id}/transactions"
-
-
-def transaction_detail_url(account: Account, transaction: Transaction) -> str:
-    return f"/accounts/{account.id}/transactions/{transaction.id}"
 
 
 def test_create_transaction_success(auth_client: Client, user: User) -> None:
@@ -34,7 +24,7 @@ def test_create_transaction_success(auth_client: Client, user: User) -> None:
 
     response = post(
         auth_client,
-        transaction_list_url(account),
+        transaction_list_url(account.id),
         {
             "amount": "-12.50",
             "description": "Coffee",
@@ -65,8 +55,8 @@ def test_create_transaction_without_description_defaults_to_empty(
 
     response = post(
         auth_client,
-        transaction_list_url(account),
-        {"amount": "10.00", "occurred_on": "2026-01-01"},
+        transaction_list_url(account.id),
+        TRANSACTION_PAYLOAD,
     )
 
     assert response.status_code == 201
@@ -76,10 +66,10 @@ def test_create_transaction_without_description_defaults_to_empty(
 @pytest.mark.parametrize(
     "payload",
     [
-        {"occurred_on": "2026-01-01"},
-        {"amount": "10.00"},
-        {"amount": "not-a-number", "occurred_on": "2026-01-01"},
-        {"amount": "10.00", "occurred_on": "not-a-date"},
+        without(TRANSACTION_PAYLOAD, "amount"),
+        without(TRANSACTION_PAYLOAD, "occurred_on"),
+        {**TRANSACTION_PAYLOAD, "amount": "not-a-number"},
+        {**TRANSACTION_PAYLOAD, "occurred_on": "not-a-date"},
     ],
 )
 def test_create_transaction_validation_errors(
@@ -87,7 +77,7 @@ def test_create_transaction_validation_errors(
 ) -> None:
     account = create_account(user)
 
-    response = post(auth_client, transaction_list_url(account), payload)
+    response = post(auth_client, transaction_list_url(account.id), payload)
 
     assert response.status_code == 400
 
@@ -100,8 +90,8 @@ def test_create_transaction_rejects_invalid_amount(
 
     response = post(
         auth_client,
-        transaction_list_url(account),
-        {"amount": amount, "occurred_on": "2026-01-01"},
+        transaction_list_url(account.id),
+        {**TRANSACTION_PAYLOAD, "amount": amount},
     )
 
     assert response.status_code == 400
@@ -117,7 +107,9 @@ def test_update_transaction_rejects_invalid_amount(
     transaction = create_transaction(account, amount="10.00")
 
     response = patch(
-        auth_client, transaction_detail_url(account, transaction), {"amount": amount}
+        auth_client,
+        transaction_detail_url(account.id, transaction.id),
+        {"amount": amount},
     )
 
     assert response.status_code == 400
@@ -133,8 +125,8 @@ def test_create_transaction_at_max_amount_succeeds(
 
     response = post(
         auth_client,
-        transaction_list_url(account),
-        {"amount": str(MAX_TRANSACTION_AMOUNT), "occurred_on": "2026-01-01"},
+        transaction_list_url(account.id),
+        {**TRANSACTION_PAYLOAD, "amount": str(MAX_TRANSACTION_AMOUNT)},
     )
 
     assert response.status_code == 201
@@ -148,8 +140,8 @@ def test_create_transaction_for_another_users_account_returns_404(
 
     response = post(
         auth_client,
-        transaction_list_url(account),
-        {"amount": "10.00", "occurred_on": "2026-01-01"},
+        transaction_list_url(account.id),
+        TRANSACTION_PAYLOAD,
     )
 
     assert response.status_code == 404
@@ -161,8 +153,8 @@ def test_create_transaction_for_nonexistent_account_returns_404(
 ) -> None:
     response = post(
         auth_client,
-        "/accounts/11111111-1111-1111-1111-111111111111/transactions",
-        {"amount": "10.00", "occurred_on": "2026-01-01"},
+        transaction_list_url(uuid4()),
+        TRANSACTION_PAYLOAD,
     )
 
     assert response.status_code == 404
@@ -172,7 +164,7 @@ def test_retrieve_own_transaction(auth_client: Client, user: User) -> None:
     account = create_account(user)
     transaction = create_transaction(account)
 
-    response = get(auth_client, transaction_detail_url(account, transaction))
+    response = get(auth_client, transaction_detail_url(account.id, transaction.id))
 
     assert response.status_code == 200
     assert response.json()["id"] == str(transaction.id)
@@ -184,7 +176,7 @@ def test_cannot_retrieve_transaction_on_another_users_account(
     account = create_account(other_user)
     transaction = create_transaction(account)
 
-    response = get(auth_client, transaction_detail_url(account, transaction))
+    response = get(auth_client, transaction_detail_url(account.id, transaction.id))
 
     assert response.status_code == 404
 
@@ -196,7 +188,7 @@ def test_cannot_retrieve_transaction_via_a_different_owned_account(
     other_account = create_account(user, name="Also mine")
     transaction = create_transaction(other_account)
 
-    response = get(auth_client, transaction_detail_url(account, transaction))
+    response = get(auth_client, transaction_detail_url(account.id, transaction.id))
 
     assert response.status_code == 404
 
@@ -220,7 +212,9 @@ def test_update_transaction_fields(
     transaction = create_transaction(account)
 
     response = patch(
-        auth_client, transaction_detail_url(account, transaction), {field: api_value}
+        auth_client,
+        transaction_detail_url(account.id, transaction.id),
+        {field: api_value},
     )
 
     assert response.status_code == 200
@@ -237,7 +231,7 @@ def test_cannot_update_transaction_on_another_users_account(
 
     response = patch(
         auth_client,
-        transaction_detail_url(account, transaction),
+        transaction_detail_url(account.id, transaction.id),
         {"amount": "999.00"},
     )
 
@@ -255,7 +249,7 @@ def test_cannot_update_transaction_via_a_different_owned_account(
 
     response = patch(
         auth_client,
-        transaction_detail_url(account, transaction),
+        transaction_detail_url(account.id, transaction.id),
         {"amount": "999.00"},
     )
 
@@ -272,12 +266,8 @@ def test_create_transaction_ignores_account_in_body(
 
     response = post(
         auth_client,
-        transaction_list_url(account),
-        {
-            "amount": "10.00",
-            "occurred_on": "2026-01-01",
-            "account": str(other_account.id),
-        },
+        transaction_list_url(account.id),
+        {**TRANSACTION_PAYLOAD, "account": str(other_account.id)},
     )
 
     assert response.status_code == 201
@@ -297,7 +287,7 @@ def test_update_transaction_ignores_account_in_body(
 
     response = patch(
         auth_client,
-        transaction_detail_url(account, transaction),
+        transaction_detail_url(account.id, transaction.id),
         {"description": "Moved?", "account": str(target_account.id)},
     )
 
@@ -312,8 +302,8 @@ def test_put_is_not_allowed(auth_client: Client, user: User) -> None:
     transaction = create_transaction(account)
 
     response = auth_client.put(
-        f"/v1{transaction_detail_url(account, transaction)}",
-        data='{"amount": "1.00", "occurred_on": "2026-01-01"}',
+        f"{API_BASE}{transaction_detail_url(account.id, transaction.id)}",
+        data=json.dumps(TRANSACTION_PAYLOAD),
         content_type="application/json",
         HTTP_X_CSRFTOKEN=csrf_token(auth_client),
     )
@@ -324,7 +314,7 @@ def test_put_is_not_allowed(auth_client: Client, user: User) -> None:
 def test_list_for_account_is_not_allowed(auth_client: Client, user: User) -> None:
     account = create_account(user)
 
-    response = get(auth_client, transaction_list_url(account))
+    response = get(auth_client, transaction_list_url(account.id))
 
     assert response.status_code == 405
 
@@ -333,7 +323,7 @@ def test_delete_hard_deletes_transaction(auth_client: Client, user: User) -> Non
     account = create_account(user)
     transaction = create_transaction(account)
 
-    response = delete(auth_client, transaction_detail_url(account, transaction))
+    response = delete(auth_client, transaction_detail_url(account.id, transaction.id))
 
     assert response.status_code == 204
     assert not Transaction.objects.filter(id=transaction.id).exists()
@@ -345,7 +335,7 @@ def test_cannot_delete_transaction_on_another_users_account(
     account = create_account(other_user)
     transaction = create_transaction(account)
 
-    response = delete(auth_client, transaction_detail_url(account, transaction))
+    response = delete(auth_client, transaction_detail_url(account.id, transaction.id))
 
     assert response.status_code == 404
     assert Transaction.objects.filter(id=transaction.id).exists()
@@ -358,7 +348,7 @@ def test_cannot_delete_transaction_via_a_different_owned_account(
     other_account = create_account(user, name="Also mine")
     transaction = create_transaction(other_account)
 
-    response = delete(auth_client, transaction_detail_url(account, transaction))
+    response = delete(auth_client, transaction_detail_url(account.id, transaction.id))
 
     assert response.status_code == 404
     assert Transaction.objects.filter(id=transaction.id).exists()
@@ -380,13 +370,11 @@ def test_transaction_endpoints_404_after_account_soft_deleted(
     account = create_account(user)
     transaction = create_transaction(account)
     account.soft_delete()
-    list_path = transaction_list_url(account)
-    detail_path = transaction_detail_url(account, transaction)
+    list_path = transaction_list_url(account.id)
+    detail_path = transaction_detail_url(account.id, transaction.id)
 
     responses = {
-        "create": lambda: post(
-            auth_client, list_path, {"amount": "10.00", "occurred_on": "2026-01-01"}
-        ),
+        "create": lambda: post(auth_client, list_path, TRANSACTION_PAYLOAD),
         "retrieve": lambda: get(auth_client, detail_path),
         "update": lambda: patch(auth_client, detail_path, {"amount": "5.00"}),
         "delete": lambda: delete(auth_client, detail_path),
@@ -399,8 +387,8 @@ def test_post_without_csrf_token_is_rejected(client: Client, user: User) -> None
     client.force_login(user)
 
     response = client.post(
-        "/v1/accounts/11111111-1111-1111-1111-111111111111/transactions",
-        data='{"amount": "1.00", "occurred_on": "2026-01-01"}',
+        f"{API_BASE}{transaction_list_url(uuid4())}",
+        data=json.dumps(TRANSACTION_PAYLOAD),
         content_type="application/json",
     )
 
@@ -409,7 +397,7 @@ def test_post_without_csrf_token_is_rejected(client: Client, user: User) -> None
 
 def test_trailing_slash_urls_are_not_routed(auth_client: Client, user: User) -> None:
     account = create_account(user)
-    assert get(auth_client, f"/accounts/{account.id}/transactions/").status_code == 404
+    assert get(auth_client, f"{transaction_list_url(account.id)}/").status_code == 404
 
 
 @pytest.mark.parametrize("malformed_id", MALFORMED_IDS)
@@ -417,9 +405,7 @@ def test_malformed_account_id_returns_not_found(
     auth_client: Client, malformed_id: str
 ) -> None:
     response = post(
-        auth_client,
-        f"/accounts/{malformed_id}/transactions",
-        {"amount": "10.00", "occurred_on": "2026-01-01"},
+        auth_client, transaction_list_url(malformed_id), TRANSACTION_PAYLOAD
     )
     assert response.status_code == 404
 
@@ -429,5 +415,5 @@ def test_malformed_transaction_id_returns_not_found(
     auth_client: Client, user: User, malformed_id: str
 ) -> None:
     account = create_account(user)
-    response = get(auth_client, f"/accounts/{account.id}/transactions/{malformed_id}")
+    response = get(auth_client, transaction_detail_url(account.id, malformed_id))
     assert response.status_code == 404
