@@ -22,8 +22,12 @@ export class ApiError extends Error {
   }
 }
 
+type FieldMessages = Record<string, string>;
+type FormFields = readonly string[];
+type FieldAliases = Readonly<Record<string, string>>;
+
 export type ApiFormErrors = {
-  fieldErrors: Record<string, string>;
+  fieldErrors: FieldMessages;
   formError: string | null;
 };
 
@@ -41,7 +45,7 @@ export function parseApiErrors(error: unknown): ApiFormErrors {
   if (!hasApiStatus(error, 400) || !isRecord(error.body)) {
     return NO_ERRORS;
   }
-  const fieldErrors: Record<string, string> = {};
+  const fieldErrors: FieldMessages = {};
   let formError: string | null = null;
   for (const [key, value] of Object.entries(error.body)) {
     const message = Array.isArray(value) ? value[0] : value;
@@ -64,11 +68,11 @@ function messageList(first: string | null, rest: string[]): string[] {
 
 /** Keys messages by the form field they belong to, collecting those for fields the form doesn't show. */
 function splitByFormField(
-  apiFieldErrors: Record<string, string>,
-  formFields: readonly string[],
-  fieldAliases: Readonly<Record<string, string>>,
-): { fieldErrors: Record<string, string>; otherMessages: string[] } {
-  const fieldErrors: Record<string, string> = {};
+  apiFieldErrors: FieldMessages,
+  formFields: FormFields,
+  fieldAliases: FieldAliases,
+): { fieldErrors: FieldMessages; otherMessages: string[] } {
+  const fieldErrors: FieldMessages = {};
   const otherMessages: string[] = [];
   for (const [apiField, message] of Object.entries(apiFieldErrors)) {
     const field = fieldAliases[apiField] ?? apiField;
@@ -99,8 +103,8 @@ function generalFormError(
  */
 export function apiFormErrors(
   error: unknown,
-  formFields: readonly string[],
-  fieldAliases: Readonly<Record<string, string>> = {},
+  formFields: FormFields,
+  fieldAliases: FieldAliases = {},
 ): ApiFormErrors {
   if (!error) {
     return NO_ERRORS;
