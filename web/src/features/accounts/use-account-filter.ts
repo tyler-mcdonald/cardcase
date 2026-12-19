@@ -23,7 +23,7 @@ function knownAccountId(
   return accounts && id && hasAccount(accounts, id) ? id : undefined;
 }
 
-/** Resolves an account filter against the user's accounts, calling `onUnknown` once it's ruled out. */
+/** Resolves an account filter against the user's accounts, calling `onUnknown` once a settled fetch rules it out (cached accounts during a refetch may predate it). */
 export function useAccountFilter({
   accountId,
   onUnknown,
@@ -39,8 +39,6 @@ export function useAccountFilter({
   } = useQuery(allAccountsQuery());
   const labels = useMemo(() => accounts && accountLabels(accounts), [accounts]);
   const accountLabel = useMemo(() => accountLabeler(labels), [labels]);
-  // Only a settled, successful fetch can rule the filter out: cached accounts
-  // shown during a refetch may predate the filtered account.
   const isUnknown =
     isSuccess && !isFetching && isUnknownAccount(accounts, accountId);
   const clearUnknown = useEffectEvent(onUnknown);
