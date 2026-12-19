@@ -57,6 +57,41 @@ export function parseApiErrors(error: unknown): ApiFormErrors {
   return { fieldErrors, formError };
 }
 
+/** Lists an optional leading message followed by the rest. */
+function messageList(first: string | null, rest: string[]): string[] {
+  return first ? [first, ...rest] : rest;
+}
+
+/** Keys messages by the form field they belong to, collecting those for fields the form doesn't show. */
+function splitByFormField(
+  apiFieldErrors: Record<string, string>,
+  formFields: readonly string[],
+  fieldAliases: Readonly<Record<string, string>>,
+): { fieldErrors: Record<string, string>; otherMessages: string[] } {
+  const fieldErrors: Record<string, string> = {};
+  const otherMessages: string[] = [];
+  for (const [apiField, message] of Object.entries(apiFieldErrors)) {
+    const field = fieldAliases[apiField] ?? apiField;
+    if (formFields.includes(field)) {
+      fieldErrors[field] ??= message;
+    } else {
+      otherMessages.push(message);
+    }
+  }
+  return { fieldErrors, otherMessages };
+}
+
+/** Joins general messages, falling back to a generic message when no field shows an error either. */
+function generalFormError(
+  messages: string[],
+  hasFieldErrors: boolean,
+): string | null {
+  if (messages.length > 0) {
+    return messages.join(" ");
+  }
+  return hasFieldErrors ? null : GENERIC_ERROR;
+}
+
 /**
  * Splits an API error into messages for the given form fields and one general
  * message, which takes errors for fields the form doesn't show and falls back
@@ -71,37 +106,22 @@ export function apiFormErrors(
     return NO_ERRORS;
   }
   const parsed = parseApiErrors(error);
-  const fieldErrors: Record<string, string> = {};
-  const otherMessages: string[] = [];
-  for (const [apiField, message] of Object.entries(parsed.fieldErrors)) {
-    const field = fieldAliases[apiField] ?? apiField;
-    if (formFields.includes(field)) {
-      fieldErrors[field] ??= message;
-    } else {
-      otherMessages.push(message);
-    }
-  }
-  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
-  const generalMessages = [
-    ...(parsed.formError ? [parsed.formError] : []),
-    ...otherMessages,
-  ];
-  const formError =
-    generalMessages.length > 0
-      ? generalMessages.join(" ")
-      : hasFieldErrors
-        ? null
-        : GENERIC_ERROR;
+  const { fieldErrors, otherMessages } = splitByFormField(
+    parsed.fieldErrors,
+    formFields,
+    fieldAliases,
+  );
+  const formError = generalFormError(
+    messageList(parsed.formError, otherMessages),
+    Object.keys(fieldErrors).length > 0,
+  );
   return { fieldErrors, formError };
 }
 
 /** Lists every message in an API error, or a generic message when it has none. */
 export function apiErrorMessages(error: unknown): string[] {
   const { fieldErrors, formError } = parseApiErrors(error);
-  const messages = [
-    ...(formError ? [formError] : []),
-    ...Object.values(fieldErrors),
-  ];
+  const messages = messageList(formError, Object.values(fieldErrors));
   return messages.length > 0 ? messages : [GENERIC_ERROR];
 }
 
