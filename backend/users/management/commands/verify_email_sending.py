@@ -1,7 +1,6 @@
 from argparse import ArgumentParser
 from typing import Any
 
-from django.conf import settings
 from django.core.mail import EmailMessage
 from django.core.management.base import BaseCommand, CommandError
 
@@ -26,7 +25,6 @@ class Command(BaseCommand):
         message = EmailMessage(
             subject="Cardcase email check",
             body="This email confirms the backend can send email.",
-            from_email=settings.DEFAULT_FROM_EMAIL,
             to=[to],
         )
         try:
@@ -35,4 +33,4 @@ class Command(BaseCommand):
             raise CommandError(f"Failed to send email to {to}: {error}") from error
         if not sent:
             raise CommandError(f"Failed to send email to {to}.")
-        self.stdout.write(f"Sent email from {settings.DEFAULT_FROM_EMAIL} to {to}.")
+        self.stdout.write(f"Sent email from {message.from_email} to {to}.")
