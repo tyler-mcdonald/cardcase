@@ -9,7 +9,9 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 MAX_ACCOUNTS_PER_USER = 250
-MAX_TRANSACTION_AMOUNT = Decimal("99_999_999.99")
+AMOUNT_MAX_DIGITS = 10
+AMOUNT_DECIMAL_PLACES = 2
+MAX_TRANSACTION_AMOUNT = Decimal("9" * AMOUNT_MAX_DIGITS).scaleb(-AMOUNT_DECIMAL_PLACES)
 
 
 class AccountQuerySet(models.QuerySet["Account"]):
@@ -120,7 +122,9 @@ class Transaction(models.Model):
     account = models.ForeignKey(
         Account, on_delete=models.CASCADE, related_name="transactions"
     )
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    amount = models.DecimalField(
+        max_digits=AMOUNT_MAX_DIGITS, decimal_places=AMOUNT_DECIMAL_PLACES
+    )
     description = models.CharField(max_length=1000, blank=True, default="")
     occurred_on = models.DateField()
     created_at = models.DateTimeField(auto_now_add=True)
