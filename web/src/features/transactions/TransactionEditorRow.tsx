@@ -23,10 +23,8 @@ import { THEME_SHADES } from "@/theme";
 import { AMOUNT_FIELDS, COLUMN_COUNT } from "./constants";
 import { LockedAccountInput } from "./LockedAccountInput";
 import classes from "./TransactionsTable.module.css";
-import type {
-  TransactionField,
-  TransactionFormValues,
-} from "./transaction-form";
+import type { TransactionFormValues } from "./transaction-form";
+import type { TransactionField } from "./types";
 import { type SaveMutation, useTransactionForm } from "./use-transaction-form";
 
 function ErrorMessages({ messages }: { messages: string[] }) {

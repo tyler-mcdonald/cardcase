@@ -25,3 +25,8 @@ export type TransactionFilters = {
 };
 
 export type TransactionListParams = PageParams & TransactionFilters;
+
+export type TransactionField =
+  "accountId" | "occurredOn" | "description" | "outflow" | "inflow";
+
+export type EditTarget = { id: string; focusField: TransactionField };

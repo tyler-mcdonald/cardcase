@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Stack, Text, Title } from "@mantine/core";
 import { AccountSelect } from "@/features/accounts/AccountSelect";
@@ -16,7 +16,6 @@ import {
   TransactionsListSkeleton,
 } from "@/features/transactions/TransactionsList";
 import {
-  type EditTarget,
   TransactionsTable,
   TransactionsTableSkeleton,
 } from "@/features/transactions/TransactionsTable";
@@ -26,48 +25,15 @@ import {
 } from "@/features/transactions/queries";
 import type {
   AccountLabelFor,
+  EditTarget,
   Transaction,
 } from "@/features/transactions/types";
+import { useTransactionEditor } from "@/features/transactions/use-transaction-editor";
 import { useTransactionFilters } from "@/features/transactions/use-transaction-filters";
 import { useIsMobile } from "@/lib/hooks/use-is-mobile";
 import { usePageParam } from "@/lib/hooks/use-page-param";
 import { usePaginatedQuery } from "@/lib/hooks/use-paginated-query";
 import classes from "./TransactionsPage.module.css";
-
-type NewTransactionEditor = { kind: "new"; key: number; asModal: boolean };
-type EditTransactionRowEditor = { kind: "edit"; asModal: false } & EditTarget;
-type EditTransactionModalEditor = { kind: "edit"; asModal: true; id: string };
-type Editor =
-  NewTransactionEditor | EditTransactionRowEditor | EditTransactionModalEditor;
-
-// True when the row being edited is no longer on the loaded page.
-function isEditedRowGone(
-  editor: Editor | null,
-  transactions: { id: string }[] | undefined,
-): boolean {
-  return (
-    editor?.kind === "edit" &&
-    transactions !== undefined &&
-    !transactions.some((transaction) => transaction.id === editor.id)
-  );
-}
-
-function newTransactionEditor(
-  editor: Editor | null,
-  { asModal }: { asModal: boolean },
-): NewTransactionEditor | null {
-  if (editor?.kind !== "new") {
-    return null;
-  }
-  if (editor.asModal !== asModal) {
-    return null;
-  }
-  return editor;
-}
-
-function isEditingInRow(editor: Editor | null): boolean {
-  return editor !== null && !editor.asModal;
-}
 
 function isPageEmpty(
   transactions: unknown[] | undefined,
@@ -111,16 +77,6 @@ function canAddTransaction({
   return isLoaded && !(isFiltered && isAccountsPending) && !isSaving;
 }
 
-function modalEditedTransaction(
-  editor: Editor | null,
-  transactions: Transaction[] | undefined,
-): Transaction | undefined {
-  if (editor?.kind !== "edit" || !editor.asModal) {
-    return undefined;
-  }
-  return transactions?.find((transaction) => transaction.id === editor.id);
-}
-
 function EmptyTransactions({ filtered }: { filtered: boolean }) {
   return (
     <Text fw={600}>
@@ -129,11 +85,13 @@ function EmptyTransactions({ filtered }: { filtered: boolean }) {
   );
 }
 
+/** The desktop transactions table, with its inline new and edit rows. */
 function DesktopTransactions({
   isPending,
   transactions,
   accountLabel,
-  editor,
+  editRow,
+  newRowKey,
   filteredAccountId,
   onEdit,
   onEditorClose,
@@ -141,7 +99,8 @@ function DesktopTransactions({
   isPending: boolean;
   transactions: Transaction[] | undefined;
   accountLabel: AccountLabelFor;
-  editor: Editor | null;
+  editRow: EditTarget | null;
+  newRowKey: number | undefined;
   filteredAccountId: string | undefined;
   onEdit?: (target: EditTarget) => void;
   onEditorClose: () => void;
@@ -156,14 +115,13 @@ function DesktopTransactions({
     <TransactionsTable
       transactions={transactions}
       accountLabel={accountLabel}
-      editTarget={editor?.kind === "edit" && !editor.asModal ? editor : null}
+      editTarget={editRow}
       onEdit={onEdit}
       onEditClose={onEditorClose}
       newRow={
-        editor?.kind === "new" &&
-        !editor.asModal && (
+        newRowKey !== undefined && (
           <NewTransactionRow
-            key={editor.key}
+            key={newRowKey}
             accountId={filteredAccountId}
             onClose={onEditorClose}
           />
@@ -226,52 +184,25 @@ export function TransactionsPage() {
     }
   }, [isFilterUnknown, setFilters]);
   const isSaving = useIsSavingTransaction();
-  const [editor, setEditor] = useState<Editor | null>(null);
-  const [editorFilter, setEditorFilter] = useState(filters.account);
-  if (editorFilter !== filters.account) {
-    setEditorFilter(filters.account);
-    setEditor(null);
-  }
-  if (isEditedRowGone(editor, data?.items)) {
-    setEditor(null);
-  }
+  const editor = useTransactionEditor({
+    transactions: data?.items,
+    accountFilter: filters.account,
+    isMobile,
+    isSaving,
+  });
   const isAddEnabled = canAddTransaction({
     isLoaded: data !== undefined,
     isFiltered: filters.account !== undefined,
     isAccountsPending,
     isSaving,
   });
-  const rowEditor = newTransactionEditor(editor, { asModal: false });
-  const modalEditor = newTransactionEditor(editor, { asModal: true });
-  const editedTransaction = modalEditedTransaction(editor, data?.items);
-  const isEmpty = isPageEmpty(data?.items, rowEditor !== null);
+  const isEmpty = isPageEmpty(data?.items, editor.newRowKey !== undefined);
   const transactions = isEmpty ? undefined : data?.items;
-  const showList = isMobile && !isEditingInRow(editor);
+  const showList = isMobile && !editor.isEditingInRow;
 
-  function openNewTransaction() {
-    setEditor((current) => ({
-      kind: "new",
-      key: current?.kind === "new" ? current.key + 1 : 1,
-      asModal: isMobile,
-    }));
-  }
-
-  function openEditTransactionRow(target: EditTarget) {
-    setEditor({ kind: "edit", asModal: false, ...target });
-  }
-
-  function openEditTransactionModal(transaction: Transaction) {
-    if (!isSaving) {
-      setEditor({ kind: "edit", asModal: true, id: transaction.id });
-    }
-  }
-
+  /** Sets or clears the account filter. */
   function filterByAccount(accountId: string | null) {
     setFilters({ account: accountId ?? undefined });
-  }
-
-  function closeEditor(closing: Editor | null) {
-    setEditor((current) => (current === closing ? null : current));
   }
 
   return (
@@ -281,7 +212,7 @@ export function TransactionsPage() {
           Transactions
         </Title>
         <Button
-          onClick={openNewTransaction}
+          onClick={editor.openNew}
           disabled={!isAddEnabled}
           className={classes.add}
           h={{ base: 44, sm: "var(--button-height)" }}
@@ -320,34 +251,35 @@ export function TransactionsPage() {
           isPending={isPending}
           transactions={transactions}
           accountLabel={accountLabel}
-          onSelect={openEditTransactionModal}
+          onSelect={editor.openEditModal}
         />
       ) : (
         <DesktopTransactions
           isPending={isPending}
           transactions={transactions}
           accountLabel={accountLabel}
-          editor={editor}
+          editRow={editor.editRow}
+          newRowKey={editor.newRowKey}
           filteredAccountId={filteredAccountId}
-          onEdit={isSaving ? undefined : openEditTransactionRow}
-          onEditorClose={() => closeEditor(editor)}
+          onEdit={editor.canEdit ? editor.openEditRow : undefined}
+          onEditorClose={editor.close}
         />
       )}
 
-      {modalEditor && (
+      {editor.newModal && (
         <NewTransactionModal
-          key={modalEditor.key}
+          key={editor.newModal.key}
           accountId={filteredAccountId}
-          onClose={() => closeEditor(modalEditor)}
+          onClose={editor.close}
         />
       )}
 
-      {editedTransaction && (
+      {editor.editedTransaction && (
         <EditTransactionModal
-          key={editedTransaction.id}
-          transaction={editedTransaction}
-          accountLabel={accountLabel(editedTransaction.account)}
-          onClose={() => closeEditor(editor)}
+          key={editor.editedTransaction.id}
+          transaction={editor.editedTransaction}
+          accountLabel={accountLabel(editor.editedTransaction.account)}
+          onClose={editor.close}
         />
       )}
 
