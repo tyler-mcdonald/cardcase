@@ -71,7 +71,7 @@ describe("apiFormErrors", () => {
   it("keeps errors for the form's fields", () => {
     const error = validationError({ name: ["Too long."] });
 
-    expect(apiFormErrors(error, ["name"])).toEqual({
+    expect(apiFormErrors(error, { name: [] })).toEqual({
       fieldErrors: { name: "Too long." },
       formError: null,
     });
@@ -80,15 +80,16 @@ describe("apiFormErrors", () => {
   it("shows an aliased field's error on its form field", () => {
     const error = validationError({ initial_balance: ["Too large."] });
 
-    expect(
-      apiFormErrors(error, ["balance"], { initial_balance: "balance" }),
-    ).toEqual({ fieldErrors: { balance: "Too large." }, formError: null });
+    expect(apiFormErrors(error, { balance: ["initial_balance"] })).toEqual({
+      fieldErrors: { balance: "Too large." },
+      formError: null,
+    });
   });
 
   it("shows an error for a field the form doesn't show as the general error", () => {
     const error = validationError({ name: ["Too long."], color: ["Invalid."] });
 
-    expect(apiFormErrors(error, ["name"])).toEqual({
+    expect(apiFormErrors(error, { name: [] })).toEqual({
       fieldErrors: { name: "Too long." },
       formError: "Invalid.",
     });
@@ -96,12 +97,14 @@ describe("apiFormErrors", () => {
 
   it("falls back to a generic general error", () => {
     expect(
-      apiFormErrors(new ApiError("Server Error", { status: 500 }), ["name"]),
+      apiFormErrors(new ApiError("Server Error", { status: 500 }), {
+        name: [],
+      }),
     ).toEqual({ fieldErrors: {}, formError: GENERIC_ERROR });
   });
 
   it("is empty without an error", () => {
-    expect(apiFormErrors(null, ["name"])).toEqual({
+    expect(apiFormErrors(null, { name: [] })).toEqual({
       fieldErrors: {},
       formError: null,
     });

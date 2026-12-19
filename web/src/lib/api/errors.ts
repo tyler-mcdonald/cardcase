@@ -23,8 +23,7 @@ export class ApiError extends Error {
 }
 
 type FieldMessages = Record<string, string>;
-type FormFields = readonly string[];
-type FieldAliases = Readonly<Record<string, string>>;
+type FormFields = Readonly<Record<string, readonly string[]>>;
 
 export type ApiFormErrors = {
   fieldErrors: FieldMessages;
@@ -66,17 +65,29 @@ function messageList(first: string | null, rest: string[]): string[] {
   return first ? [first, ...rest] : rest;
 }
 
+/** Finds the form field an API field's error belongs to, by name or alias. */
+function formFieldFor(
+  apiField: string,
+  formFields: FormFields,
+): string | undefined {
+  if (Object.hasOwn(formFields, apiField)) {
+    return apiField;
+  }
+  return Object.keys(formFields).find((field) =>
+    formFields[field].includes(apiField),
+  );
+}
+
 /** Keys messages by the form field they belong to, collecting those for fields the form doesn't show. */
 function splitByFormField(
   apiFieldErrors: FieldMessages,
   formFields: FormFields,
-  fieldAliases: FieldAliases,
 ): { fieldErrors: FieldMessages; otherMessages: string[] } {
   const fieldErrors: FieldMessages = {};
   const otherMessages: string[] = [];
   for (const [apiField, message] of Object.entries(apiFieldErrors)) {
-    const field = fieldAliases[apiField] ?? apiField;
-    if (formFields.includes(field)) {
+    const field = formFieldFor(apiField, formFields);
+    if (field) {
       fieldErrors[field] ??= message;
     } else {
       otherMessages.push(message);
@@ -97,14 +108,14 @@ function generalFormError(
 }
 
 /**
- * Splits an API error into messages for the given form fields and one general
+ * Splits an API error into messages for the given form fields, each listing
+ * the API fields aliased to it, and one general
  * message, which takes errors for fields the form doesn't show and falls back
  * to a generic message.
  */
 export function apiFormErrors(
   error: unknown,
   formFields: FormFields,
-  fieldAliases: FieldAliases = {},
 ): ApiFormErrors {
   if (!error) {
     return NO_ERRORS;
@@ -113,7 +124,6 @@ export function apiFormErrors(
   const { fieldErrors, otherMessages } = splitByFormField(
     parsed.fieldErrors,
     formFields,
-    fieldAliases,
   );
   const formError = generalFormError(
     messageList(parsed.formError, otherMessages),
