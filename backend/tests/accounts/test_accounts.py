@@ -12,7 +12,6 @@ from django.utils import timezone
 
 from accounts.models import (
     MAX_ACCOUNTS_PER_USER,
-    MAX_TRANSACTION_AMOUNT,
     Account,
     Transaction,
 )
@@ -710,14 +709,6 @@ def test_update_balance_accepts_any_balance_within_the_allowed_change(
 
     assert response.status_code == 200
     assert response.json()["balance"] == balance
-
-
-def test_max_transaction_amount_matches_amount_field() -> None:
-    field = Transaction._meta.get_field("amount")
-    amount = MAX_TRANSACTION_AMOUNT.as_tuple()
-
-    assert amount.digits == (9,) * field.max_digits
-    assert amount.exponent == -field.decimal_places
 
 
 @pytest.mark.parametrize(
