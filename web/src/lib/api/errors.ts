@@ -105,10 +105,16 @@ export function apiFormErrors(
     }
   }
   const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+  const generalMessages = [
+    ...(parsed.formError ? [parsed.formError] : []),
+    ...otherMessages,
+  ];
   const formError =
-    parsed.formError ??
-    otherMessages[0] ??
-    (hasFieldErrors ? null : GENERIC_ERROR);
+    generalMessages.length > 0
+      ? generalMessages.join(" ")
+      : hasFieldErrors
+        ? null
+        : GENERIC_ERROR;
   return { fieldErrors, formError };
 }
 
