@@ -1,4 +1,4 @@
-import type { ApiErrorDetail, ApiResponse } from "./types";
+import type { ApiResponse } from "./types";
 
 export const GENERIC_ERROR = "Something went wrong. Please try again.";
 
@@ -36,25 +36,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Parses an error body listing `{ message, param }` entries. */
-function parseErrorList(errors: ApiErrorDetail[]): ApiFormErrors {
-  const fieldErrors: Record<string, string> = {};
-  let formError: string | null = null;
-  for (const { message, param } of errors) {
-    if (param) {
-      fieldErrors[param] ??= message;
-    } else {
-      formError ??= message;
-    }
+/** Parses a validation error body, keyed by field, into per-field messages and a general message. */
+export function parseApiErrors(error: unknown): ApiFormErrors {
+  if (!hasApiStatus(error, 400) || !isRecord(error.body)) {
+    return NO_ERRORS;
   }
-  return { fieldErrors, formError };
-}
-
-/** Parses a validation error body keyed by field, each with a message or list of messages. */
-function parseFieldMap(body: Record<string, unknown>): ApiFormErrors {
   const fieldErrors: Record<string, string> = {};
   let formError: string | null = null;
-  for (const [key, value] of Object.entries(body)) {
+  for (const [key, value] of Object.entries(error.body)) {
     const message = Array.isArray(value) ? value[0] : value;
     if (typeof message !== "string") {
       continue;
@@ -66,18 +55,6 @@ function parseFieldMap(body: Record<string, unknown>): ApiFormErrors {
     }
   }
   return { fieldErrors, formError };
-}
-
-/** Parses an API error's body into per-field messages and a general message. */
-export function parseApiErrors(error: unknown): ApiFormErrors {
-  if (!(error instanceof ApiError) || !isRecord(error.body)) {
-    return NO_ERRORS;
-  }
-  const { errors } = error.body as ApiResponse;
-  if (Array.isArray(errors)) {
-    return parseErrorList(errors);
-  }
-  return error.status === 400 ? parseFieldMap(error.body) : NO_ERRORS;
 }
 
 /**

@@ -38,22 +38,6 @@ function validationError(body: unknown) {
 }
 
 describe("parseApiErrors", () => {
-  it("parses an error list into field errors and a general error", () => {
-    const error = validationError({
-      status: 400,
-      errors: [
-        { message: "Enter a valid email.", param: "email" },
-        { message: "Too many attempts." },
-        { message: "Ignored.", param: "email" },
-      ],
-    });
-
-    expect(parseApiErrors(error)).toEqual({
-      fieldErrors: { email: "Enter a valid email." },
-      formError: "Too many attempts.",
-    });
-  });
-
   it("parses a field map into field errors and a general error", () => {
     const error = validationError({
       name: ["Too long.", "Invalid."],
