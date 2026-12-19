@@ -260,6 +260,29 @@ it("shows the API's validation errors in the row's error list", async () => {
   ).toBeTruthy();
 });
 
+it("shows each repeated API validation error in the row's error list", async () => {
+  mockedCreateTransaction.mockRejectedValueOnce(
+    new ApiError("Request failed (400)", {
+      status: 400,
+      body: {
+        description: ["This field is required."],
+        occurred_on: ["This field is required."],
+      },
+    }),
+  );
+  const consoleError = vi.spyOn(console, "error");
+  await openNewTransactionForm();
+
+  await chooseAccount("Starbucks");
+  enterOutflow("5");
+  save();
+
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getAllByText("This field is required.")).toHaveLength(2);
+  expect(consoleError.mock.calls.flat().join("\n")).not.toContain("same key");
+  consoleError.mockRestore();
+});
+
 it("focuses the date when opened", async () => {
   await openNewTransactionForm();
 
