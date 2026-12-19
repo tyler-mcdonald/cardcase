@@ -5,7 +5,7 @@ import { AccountSelect } from "@/features/accounts/AccountSelect";
 import { hasAccount } from "@/features/accounts/lookup";
 import { allAccountsQuery } from "@/features/accounts/queries";
 import type { Account } from "@/features/accounts/types";
-import { accountLabeler } from "@/features/accounts/labels";
+import { accountLabeler, accountLabels } from "@/features/accounts/labels";
 import { LoadErrorAlert } from "@/components/LoadErrorAlert";
 import { Pager } from "@/components/Pager";
 import { EditTransactionModal } from "@/features/transactions/EditTransactionModal";
@@ -170,7 +170,8 @@ export function TransactionsPage() {
     isSuccess: isAccountsLoaded,
     isFetching: isAccountsFetching,
   } = useQuery(allAccountsQuery());
-  const accountLabel = useMemo(() => accountLabeler(accounts), [accounts]);
+  const labels = useMemo(() => accounts && accountLabels(accounts), [accounts]);
+  const accountLabel = useMemo(() => accountLabeler(labels), [labels]);
   const filteredAccountId = knownAccountId(accounts, filters.account);
   // Only a settled, successful fetch can rule the filter out: cached accounts
   // shown during a refetch may predate the filtered account.
@@ -225,6 +226,7 @@ export function TransactionsPage() {
           searchable
           clearable
           clearButtonProps={{ "aria-label": "Clear account filter" }}
+          labels={labels}
           value={filters.account ?? null}
           onChange={filterByAccount}
           disabled={isSaving}
