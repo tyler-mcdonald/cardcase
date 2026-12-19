@@ -6,7 +6,7 @@ from django.template.loader import render_to_string
 
 
 def send_templated_mail(
-    template_prefix: str, context: Mapping[str, Any], recipient_list: list[str]
+    template_prefix: str, to: str, context: Mapping[str, Any]
 ) -> None:
     """Send an email rendered from `<prefix>_subject.txt` and `<prefix>_message.txt`."""
     subject = render_to_string(f"{template_prefix}_subject.txt", context)
@@ -14,5 +14,5 @@ def send_templated_mail(
         subject=" ".join(subject.splitlines()).strip(),
         message=render_to_string(f"{template_prefix}_message.txt", context),
         from_email=None,
-        recipient_list=recipient_list,
+        recipient_list=[to],
     )

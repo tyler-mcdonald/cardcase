@@ -66,7 +66,7 @@ def _send_reminder_to(user: User, accounts: list[Account]) -> bool:
 def _send_reminder_email(user: User, accounts: list[Account]) -> None:
     """Email the user a reminder listing the accounts."""
     send_templated_mail(
-        "accounts/email/expiry_reminder", _reminder_context(accounts), [user.email]
+        "accounts/email/expiry_reminder", user.email, _reminder_context(accounts)
     )
 
 
