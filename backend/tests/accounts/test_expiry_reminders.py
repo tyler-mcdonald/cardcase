@@ -9,6 +9,7 @@ from allauth.account.models import EmailAddress
 from django.core import mail
 from django.core.mail.backends.locmem import EmailBackend
 from django.core.management import CommandError, call_command
+from pytest_django import Settings
 
 from accounts.models import Account
 from accounts.reminders import ReminderRun, send_expiry_reminders
@@ -164,6 +165,15 @@ def test_sends_one_email_listing_accounts_soonest_first(owner: User) -> None:
         "\n- Delta expires on March 20, 2026\n"
         "\nLog in to view your accounts: http://localhost:3000/\n"
     )
+
+
+def test_sends_from_default_sender(owner: User, settings: Settings) -> None:
+    settings.DEFAULT_FROM_EMAIL = "Sender <sender@example.com>"
+    create_account(owner, expires_on=TODAY)
+
+    send_expiry_reminders()
+
+    assert mail.outbox[0].from_email == "Sender <sender@example.com>"
 
 
 def test_uses_singular_wording_for_one_account(owner: User) -> None:

@@ -2,7 +2,6 @@ import pytest
 
 from accounts.models import Account, Transaction
 from demo.seed_data import (
-    GENERATED_SPENDS_PER_ACCOUNT,
     SeedAccount,
     SeedResult,
     SeedTransaction,
@@ -12,6 +11,8 @@ from tests.accounts.factories import create_account
 from users.models import User
 
 pytestmark = pytest.mark.django_db
+
+GENERATED_SPENDS = 3
 
 TWINS = (
     SeedAccount(
@@ -38,10 +39,10 @@ def test_seed_user_keeps_same_name_accounts_and_their_transactions_apart(
     user: User,
 ) -> None:
     result = seed_accounts_and_transactions(
-        user, TWINS, generated_spends=GENERATED_SPENDS_PER_ACCOUNT
+        user, TWINS, generated_spends=GENERATED_SPENDS
     )
 
-    assert result == SeedResult(2, 2 * (1 + GENERATED_SPENDS_PER_ACCOUNT))
+    assert result == SeedResult(2, 2 * (1 + GENERATED_SPENDS))
     first = Account.objects.get(user=user, transactions__description="First twin load")
     second = Account.objects.get(
         user=user, transactions__description="Second twin load"
@@ -55,7 +56,7 @@ def test_seed_user_adds_nothing_when_user_has_accounts(user: User) -> None:
     create_account(user)
 
     result = seed_accounts_and_transactions(
-        user, TWINS, generated_spends=GENERATED_SPENDS_PER_ACCOUNT
+        user, TWINS, generated_spends=GENERATED_SPENDS
     )
 
     assert result == SeedResult()

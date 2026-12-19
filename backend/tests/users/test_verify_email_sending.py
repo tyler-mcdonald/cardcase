@@ -10,10 +10,12 @@ from users.management.commands.verify_email_sending import DEFAULT_RECIPIENT
 
 
 def test_verify_email_sending_sends_from_default_address(settings: Settings) -> None:
+    settings.DEFAULT_FROM_EMAIL = "Sender <sender@example.com>"
+
     call_command("verify_email_sending")
 
     assert len(mail.outbox) == 1
-    assert mail.outbox[0].from_email == settings.DEFAULT_FROM_EMAIL
+    assert mail.outbox[0].from_email == "Sender <sender@example.com>"
     assert mail.outbox[0].to == [DEFAULT_RECIPIENT]
 
 

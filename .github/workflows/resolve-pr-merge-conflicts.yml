@@ -1,4 +1,4 @@
-name: Sync conflicting PRs
+name: Resolve PR merge conflicts
 
 on:
   push:
@@ -7,12 +7,12 @@ on:
     types: [ready_for_review]
 
 jobs:
-  sync-conflicting-prs:
+  resolve-pr-merge-conflicts:
     permissions:
       contents: write
       pull-requests: write
       id-token: write
-    uses: tyler-mcdonald/agent-workflows/.github/workflows/sync-conflicting-prs.yml@main
+    uses: tyler-mcdonald/agent-workflows/.github/workflows/resolve-pr-merge-conflicts.yml@main
     with:
       agent_instructions_repo: tyler-mcdonald/dotfiles
     secrets: inherit

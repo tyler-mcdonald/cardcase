@@ -4,9 +4,14 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from pytest_django import Settings
 
-from accounts.models import Account, Transaction
+from accounts.models import Account
 from tests.accounts.client import get
-from tests.accounts.factories import create_account, create_transaction
+from tests.accounts.factories import (
+    create_account,
+    create_transaction,
+    create_transactions,
+)
+from tests.accounts.urls import TRANSACTIONS_URL
 from tests.client import ids, result_ids, results
 from users.models import User
 
@@ -20,7 +25,7 @@ def test_list_all_returns_own_transactions_across_accounts(
     second = create_transaction(create_account(user, name="Delta"))
     create_transaction(create_account(other_user))
 
-    response = get(auth_client, "/transactions")
+    response = get(auth_client, TRANSACTIONS_URL)
 
     assert response.status_code == 200
     assert set(result_ids(response)) == set(ids(first, second))
@@ -34,7 +39,7 @@ def test_list_all_excludes_soft_deleted_accounts(
     create_transaction(deleted_account)
     deleted_account.soft_delete()
 
-    response = get(auth_client, "/transactions")
+    response = get(auth_client, TRANSACTIONS_URL)
 
     assert result_ids(response) == ids(kept)
 
@@ -49,7 +54,7 @@ def test_list_all_orders_by_date_then_account_name_then_newest_created(
     amazon_first_created = create_transaction(amazon, occurred_on="2026-02-01")
     amazon_last_created = create_transaction(amazon, occurred_on="2026-02-01")
 
-    response = get(auth_client, "/transactions")
+    response = get(auth_client, TRANSACTIONS_URL)
 
     assert result_ids(response) == ids(
         amazon_last_created, amazon_first_created, delta_same_day, older
@@ -60,7 +65,7 @@ def test_list_all_includes_account_summary(auth_client: Client, user: User) -> N
     account = create_account(user, name="Delta", type=Account.Type.FLIGHT_CREDIT)
     create_transaction(account)
 
-    response = get(auth_client, "/transactions")
+    response = get(auth_client, TRANSACTIONS_URL)
 
     assert results(response)[0]["account"] == {
         "id": str(account.id),
@@ -74,17 +79,14 @@ def test_list_all_is_paginated(
 ) -> None:
     page_size = settings.REST_FRAMEWORK["PAGE_SIZE"]
     account = create_account(user)
-    Transaction.objects.bulk_create(
-        Transaction(account=account, amount="1.00", occurred_on="2026-01-01")
-        for _ in range(page_size + 1)
-    )
+    create_transactions(account, page_size + 1)
 
-    page_1 = get(auth_client, "/transactions")
+    page_1 = get(auth_client, TRANSACTIONS_URL)
     assert page_1.json()["count"] == page_size + 1
     assert len(results(page_1)) == page_size
     assert page_1.json()["next"] is not None
 
-    page_2 = get(auth_client, "/transactions?page=2")
+    page_2 = get(auth_client, f"{TRANSACTIONS_URL}?page=2")
     assert len(results(page_2)) == 1
     assert page_2.json()["next"] is None
 
@@ -94,13 +96,13 @@ def test_list_filters_to_one_account(auth_client: Client, user: User) -> None:
     kept = create_transaction(account)
     create_transaction(create_account(user, name="Delta"))
 
-    response = get(auth_client, f"/transactions?account={account.id}")
+    response = get(auth_client, f"{TRANSACTIONS_URL}?account={account.id}")
 
     assert response.status_code == 200
     assert result_ids(response) == ids(kept)
 
 
-@pytest.mark.parametrize("path", ["/transactions", "/transactions?account="])
+@pytest.mark.parametrize("path", [TRANSACTIONS_URL, f"{TRANSACTIONS_URL}?account="])
 def test_list_without_account_filter_is_unchanged(
     auth_client: Client, user: User, path: str
 ) -> None:
@@ -120,7 +122,7 @@ def test_list_filtered_by_other_users_account_is_empty(
     other_account = create_account(other_user)
     create_transaction(other_account)
 
-    response = get(auth_client, f"/transactions?account={other_account.id}")
+    response = get(auth_client, f"{TRANSACTIONS_URL}?account={other_account.id}")
 
     assert response.status_code == 200
     assert result_ids(response) == []
@@ -133,7 +135,7 @@ def test_list_filtered_by_deleted_account_is_empty(
     create_transaction(deleted_account)
     deleted_account.soft_delete()
 
-    response = get(auth_client, f"/transactions?account={deleted_account.id}")
+    response = get(auth_client, f"{TRANSACTIONS_URL}?account={deleted_account.id}")
 
     assert response.status_code == 200
     assert result_ids(response) == []
@@ -142,7 +144,7 @@ def test_list_filtered_by_deleted_account_is_empty(
 def test_list_filtered_by_malformed_account_id_is_rejected(
     auth_client: Client,
 ) -> None:
-    response = get(auth_client, "/transactions?account=not-a-uuid")
+    response = get(auth_client, f"{TRANSACTIONS_URL}?account=not-a-uuid")
 
     assert response.status_code == 400
     assert "account" in response.json()
@@ -153,18 +155,15 @@ def test_list_filtered_by_account_is_paginated(
 ) -> None:
     page_size = settings.REST_FRAMEWORK["PAGE_SIZE"]
     account = create_account(user, name="Amazon")
-    Transaction.objects.bulk_create(
-        Transaction(account=account, amount="1.00", occurred_on="2026-01-01")
-        for _ in range(page_size + 1)
-    )
+    create_transactions(account, page_size + 1)
     create_transaction(create_account(user, name="Delta"))
 
-    page_1 = get(auth_client, f"/transactions?account={account.id}")
+    page_1 = get(auth_client, f"{TRANSACTIONS_URL}?account={account.id}")
     assert page_1.json()["count"] == page_size + 1
     assert len(results(page_1)) == page_size
     assert page_1.json()["next"] is not None
 
-    page_2 = get(auth_client, f"/transactions?account={account.id}&page=2")
+    page_2 = get(auth_client, f"{TRANSACTIONS_URL}?account={account.id}&page=2")
     assert len(results(page_2)) == 1
     assert page_2.json()["next"] is None
 
@@ -173,12 +172,12 @@ def test_list_avoids_n_plus_one_queries(auth_client: Client, user: User) -> None
     account = create_account(user)
     create_transaction(account)
     with CaptureQueriesContext(connection) as one_transaction:
-        get(auth_client, "/transactions")
+        get(auth_client, TRANSACTIONS_URL)
 
     for _ in range(5):
         create_transaction(create_account(user))
         create_transaction(account)
     with CaptureQueriesContext(connection) as many_transactions:
-        get(auth_client, "/transactions")
+        get(auth_client, TRANSACTIONS_URL)
 
     assert len(many_transactions) == len(one_transaction)
