@@ -76,6 +76,12 @@ def test_failed_delete_keeps_the_session(
     assert User.objects.filter(pk=user.pk).exists()
 
 
+def test_signed_out_delete_keeps_the_user(client: Client, user: User) -> None:
+    _delete_me(client)
+
+    assert User.objects.filter(pk=user.pk).exists()
+
+
 def test_delete_without_csrf_token_is_rejected(client: Client, user: User) -> None:
     client.force_login(user)
 
