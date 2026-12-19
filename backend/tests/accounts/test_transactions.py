@@ -7,11 +7,11 @@ import pytest
 from django.test import Client
 
 from accounts.models import MAX_TRANSACTION_AMOUNT, Transaction
-from tests.accounts.client import delete, get, patch, post
+from tests.accounts.client import delete, get, patch, post, send
 from tests.accounts.factories import create_account, create_transaction
 from tests.accounts.payloads import MALFORMED_IDS, TRANSACTION_PAYLOAD, without
 from tests.accounts.urls import transaction_detail_url, transaction_list_url
-from tests.client import API_BASE, ApiResponse, csrf_token
+from tests.client import API_BASE, csrf_token
 from users.models import User
 
 pytestmark = pytest.mark.django_db
@@ -271,25 +271,18 @@ def test_delete_hard_deletes_transaction(auth_client: Client, user: User) -> Non
     assert not Transaction.objects.filter(id=transaction.id).exists()
 
 
-def _send(client: Client, method: str, path: str) -> ApiResponse:
-    """Send a get, patch, or delete for a transaction to `path`."""
-    requests = {
-        "get": lambda: get(client, path),
-        "patch": lambda: patch(client, path, {"amount": "999.00"}),
-        "delete": lambda: delete(client, path),
-    }
-    return requests[method]()
-
-
 @pytest.mark.parametrize("method", ["get", "patch", "delete"])
-def test_cannot_access_transaction_on_another_users_account(
+def test_transaction_on_another_users_account_is_not_found(
     auth_client: Client, other_user: User, method: str
 ) -> None:
     account = create_account(other_user)
     transaction = create_transaction(account, amount="10.00")
 
-    response = _send(
-        auth_client, method, transaction_detail_url(account.id, transaction.id)
+    response = send(
+        auth_client,
+        method,
+        transaction_detail_url(account.id, transaction.id),
+        {"amount": "999.00"},
     )
 
     assert response.status_code == 404
@@ -298,15 +291,18 @@ def test_cannot_access_transaction_on_another_users_account(
 
 
 @pytest.mark.parametrize("method", ["get", "patch", "delete"])
-def test_cannot_access_transaction_via_a_different_owned_account(
+def test_transaction_via_a_different_owned_account_is_not_found(
     auth_client: Client, user: User, method: str
 ) -> None:
     account = create_account(user, name="Mine")
     other_account = create_account(user, name="Also mine")
     transaction = create_transaction(other_account, amount="10.00")
 
-    response = _send(
-        auth_client, method, transaction_detail_url(account.id, transaction.id)
+    response = send(
+        auth_client,
+        method,
+        transaction_detail_url(account.id, transaction.id),
+        {"amount": "999.00"},
     )
 
     assert response.status_code == 404

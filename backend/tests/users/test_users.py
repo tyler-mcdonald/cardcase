@@ -217,7 +217,11 @@ def test_request_code_response_is_the_same_for_new_and_existing_emails(
     assert new_user_response.json() == existing_user_response.json()
 
 
-@pytest.mark.parametrize("email", [NEW_USER_EMAIL, EXISTING_USER_EMAIL])
+@pytest.mark.parametrize(
+    "email",
+    [NEW_USER_EMAIL, EXISTING_USER_EMAIL],
+    ids=["new_email", "existing_email"],
+)
 def test_fourth_code_request_in_one_minute_is_rate_limited(
     client: Client, existing_user: User, email: str
 ) -> None:

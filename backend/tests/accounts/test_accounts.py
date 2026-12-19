@@ -16,7 +16,7 @@ from accounts.models import (
     Account,
     Transaction,
 )
-from tests.accounts.client import delete, get, patch, post, post_account
+from tests.accounts.client import delete, get, patch, post, post_account, send
 from tests.accounts.factories import (
     create_account,
     create_accounts,
@@ -418,13 +418,8 @@ def test_another_users_account_is_not_found(
 ) -> None:
     account = create_account(other_user, name="Theirs")
     path = account_url(account.id)
-    requests = {
-        "get": lambda: get(auth_client, path),
-        "patch": lambda: patch(auth_client, path, {"name": "Hijacked"}),
-        "delete": lambda: delete(auth_client, path),
-    }
 
-    response = requests[method]()
+    response = send(auth_client, method, path, {"name": "Hijacked"})
 
     assert response.status_code == 404
     account.refresh_from_db()
