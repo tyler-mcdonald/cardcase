@@ -31,6 +31,11 @@ const NO_ERRORS: ApiFormErrors = { fieldErrors: {}, formError: null };
 
 const GENERAL_ERROR_KEY = "non_field_errors";
 
+/** Whether a value is a plain object. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** Parses an error body listing `{ message, param }` entries. */
 function parseErrorList(errors: ApiErrorDetail[]): ApiFormErrors {
   const fieldErrors: Record<string, string> = {};
@@ -73,11 +78,6 @@ export function parseApiErrors(error: unknown): ApiFormErrors {
     return parseErrorList(errors);
   }
   return error.status === 400 ? parseFieldMap(error.body) : NO_ERRORS;
-}
-
-/** Whether a value is a plain object. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

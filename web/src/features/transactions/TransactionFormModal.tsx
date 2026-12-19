@@ -125,8 +125,8 @@ export function TransactionFormModal({
             maxLength={1000}
             {...form.getInputProps("description")}
           />
-          {saveErrors.map((message) => (
-            <FormError key={message} message={message} />
+          {saveErrors.map((message, index) => (
+            <FormError key={`${index}-${message}`} message={message} />
           ))}
         </Stack>
         {onDelete && (
