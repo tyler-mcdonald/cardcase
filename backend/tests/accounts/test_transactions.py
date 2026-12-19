@@ -11,7 +11,7 @@ from tests.accounts.client import delete, get, patch, post
 from tests.accounts.factories import create_account, create_transaction
 from tests.accounts.payloads import MALFORMED_IDS, TRANSACTION_PAYLOAD, without
 from tests.accounts.urls import transaction_detail_url, transaction_list_url
-from tests.client import API_BASE, csrf_token
+from tests.client import API_BASE, ApiResponse, csrf_token
 from users.models import User
 
 pytestmark = pytest.mark.django_db
@@ -170,29 +170,6 @@ def test_retrieve_own_transaction(auth_client: Client, user: User) -> None:
     assert response.json()["id"] == str(transaction.id)
 
 
-def test_cannot_retrieve_transaction_on_another_users_account(
-    auth_client: Client, other_user: User
-) -> None:
-    account = create_account(other_user)
-    transaction = create_transaction(account)
-
-    response = get(auth_client, transaction_detail_url(account.id, transaction.id))
-
-    assert response.status_code == 404
-
-
-def test_cannot_retrieve_transaction_via_a_different_owned_account(
-    auth_client: Client, user: User
-) -> None:
-    account = create_account(user, name="Mine")
-    other_account = create_account(user, name="Also mine")
-    transaction = create_transaction(other_account)
-
-    response = get(auth_client, transaction_detail_url(account.id, transaction.id))
-
-    assert response.status_code == 404
-
-
 @pytest.mark.parametrize(
     ("field", "api_value", "model_value"),
     [
@@ -221,41 +198,6 @@ def test_update_transaction_fields(
     assert response.json()[field] == api_value
     transaction.refresh_from_db()
     assert getattr(transaction, field) == model_value
-
-
-def test_cannot_update_transaction_on_another_users_account(
-    auth_client: Client, other_user: User
-) -> None:
-    account = create_account(other_user)
-    transaction = create_transaction(account, amount="10.00")
-
-    response = patch(
-        auth_client,
-        transaction_detail_url(account.id, transaction.id),
-        {"amount": "999.00"},
-    )
-
-    assert response.status_code == 404
-    transaction.refresh_from_db()
-    assert str(transaction.amount) == "10.00"
-
-
-def test_cannot_update_transaction_via_a_different_owned_account(
-    auth_client: Client, user: User
-) -> None:
-    account = create_account(user, name="Mine")
-    other_account = create_account(user, name="Also mine")
-    transaction = create_transaction(other_account, amount="10.00")
-
-    response = patch(
-        auth_client,
-        transaction_detail_url(account.id, transaction.id),
-        {"amount": "999.00"},
-    )
-
-    assert response.status_code == 404
-    transaction.refresh_from_db()
-    assert str(transaction.amount) == "10.00"
 
 
 def test_create_transaction_ignores_account_in_body(
@@ -329,29 +271,47 @@ def test_delete_hard_deletes_transaction(auth_client: Client, user: User) -> Non
     assert not Transaction.objects.filter(id=transaction.id).exists()
 
 
-def test_cannot_delete_transaction_on_another_users_account(
-    auth_client: Client, other_user: User
+def _send(client: Client, method: str, path: str) -> ApiResponse:
+    """Send a get, patch, or delete for a transaction to `path`."""
+    requests = {
+        "get": lambda: get(client, path),
+        "patch": lambda: patch(client, path, {"amount": "999.00"}),
+        "delete": lambda: delete(client, path),
+    }
+    return requests[method]()
+
+
+@pytest.mark.parametrize("method", ["get", "patch", "delete"])
+def test_cannot_access_transaction_on_another_users_account(
+    auth_client: Client, other_user: User, method: str
 ) -> None:
     account = create_account(other_user)
-    transaction = create_transaction(account)
+    transaction = create_transaction(account, amount="10.00")
 
-    response = delete(auth_client, transaction_detail_url(account.id, transaction.id))
+    response = _send(
+        auth_client, method, transaction_detail_url(account.id, transaction.id)
+    )
 
     assert response.status_code == 404
-    assert Transaction.objects.filter(id=transaction.id).exists()
+    transaction.refresh_from_db()
+    assert str(transaction.amount) == "10.00"
 
 
-def test_cannot_delete_transaction_via_a_different_owned_account(
-    auth_client: Client, user: User
+@pytest.mark.parametrize("method", ["get", "patch", "delete"])
+def test_cannot_access_transaction_via_a_different_owned_account(
+    auth_client: Client, user: User, method: str
 ) -> None:
     account = create_account(user, name="Mine")
     other_account = create_account(user, name="Also mine")
-    transaction = create_transaction(other_account)
+    transaction = create_transaction(other_account, amount="10.00")
 
-    response = delete(auth_client, transaction_detail_url(account.id, transaction.id))
+    response = _send(
+        auth_client, method, transaction_detail_url(account.id, transaction.id)
+    )
 
     assert response.status_code == 404
-    assert Transaction.objects.filter(id=transaction.id).exists()
+    transaction.refresh_from_db()
+    assert str(transaction.amount) == "10.00"
 
 
 def test_deleting_account_cascades_to_transactions(user: User) -> None:

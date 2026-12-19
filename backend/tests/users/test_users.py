@@ -28,6 +28,7 @@ from users.services import create_verified_user
 pytestmark = pytest.mark.django_db
 
 NEW_USER_EMAIL = "new@example.com"
+EXISTING_USER_EMAIL = "existing@example.com"
 LOGIN_CODE_EMAIL_SUBJECT = "Your cardcase login code"
 WELCOME_EMAIL_SUBJECT = "Your cardcase signup code"
 
@@ -123,7 +124,7 @@ def _count_users_with_email(email: str) -> int:
 
 @pytest.fixture
 def existing_user(db: None) -> User:
-    return create_verified_user("existing@example.com")
+    return create_verified_user(EXISTING_USER_EMAIL)
 
 
 def test_request_code_for_unknown_email_does_not_create_user_or_send_code_when_signup_disabled(
@@ -216,15 +217,18 @@ def test_request_code_response_is_the_same_for_new_and_existing_emails(
     assert new_user_response.json() == existing_user_response.json()
 
 
-def test_code_requests_for_new_email_are_rate_limited(client: Client) -> None:
+@pytest.mark.parametrize("email", [NEW_USER_EMAIL, EXISTING_USER_EMAIL])
+def test_fourth_code_request_in_one_minute_is_rate_limited(
+    client: Client, existing_user: User, email: str
+) -> None:
     for _ in range(3):
-        request_login_code(client, NEW_USER_EMAIL)
+        request_login_code(client, email)
 
-    response = request_login_code(client, NEW_USER_EMAIL)
+    response = request_login_code(client, email)
 
     assert response.status_code == 400
     assert response.json()["errors"][0]["code"] == "too_many_login_attempts"
-    assert _count_users_with_email(NEW_USER_EMAIL) == 1
+    assert _count_users_with_email(email) == 1
 
 
 def test_request_code_for_deactivated_user_matches_new_email_response(
@@ -355,18 +359,6 @@ def test_code_resend_issues_new_code_and_invalidates_previous(
     assert response.status_code == 200
     assert code_from_last_email(LOGIN_CODE_PATTERN) != stale_code
     assert confirm_login_code(client, stale_code).status_code == 400
-
-
-def test_fourth_code_request_in_one_minute_is_rate_limited(
-    client: Client, existing_user: User
-) -> None:
-    for _ in range(3):
-        request_login_code(client, existing_user.email)
-
-    response = request_login_code(client, existing_user.email)
-
-    assert response.status_code == 400
-    assert response.json()["errors"][0]["code"] == "too_many_login_attempts"
 
 
 def test_exceeding_max_login_attempts_locks_out_even_the_correct_code(

@@ -412,37 +412,23 @@ def test_soft_deleted_account_excluded_from_list(
     assert response.json()["results"] == []
 
 
-def test_cannot_retrieve_another_users_account(
-    auth_client: Client, other_user: User
+@pytest.mark.parametrize("method", ["get", "patch", "delete"])
+def test_another_users_account_is_not_found(
+    auth_client: Client, other_user: User, method: str
 ) -> None:
-    account = create_account(other_user)
+    account = create_account(other_user, name="Theirs")
+    path = account_url(account.id)
+    requests = {
+        "get": lambda: get(auth_client, path),
+        "patch": lambda: patch(auth_client, path, {"name": "Hijacked"}),
+        "delete": lambda: delete(auth_client, path),
+    }
 
-    response = get(auth_client, account_url(account.id))
-
-    assert response.status_code == 404
-
-
-def test_cannot_update_another_users_account(
-    auth_client: Client, other_user: User
-) -> None:
-    account = create_account(other_user)
-
-    response = patch(auth_client, account_url(account.id), {"name": "Hijacked"})
+    response = requests[method]()
 
     assert response.status_code == 404
     account.refresh_from_db()
-    assert account.name != "Hijacked"
-
-
-def test_cannot_delete_another_users_account(
-    auth_client: Client, other_user: User
-) -> None:
-    account = create_account(other_user)
-
-    response = delete(auth_client, account_url(account.id))
-
-    assert response.status_code == 404
-    account.refresh_from_db()
+    assert account.name == "Theirs"
     assert account.deleted_at is None
 
 
@@ -601,16 +587,6 @@ def test_malformed_id_returns_not_found(auth_client: Client, malformed_id: str) 
     assert get(auth_client, account_url(malformed_id)).status_code == 404
 
 
-def test_account_without_transactions_has_zero_balance(
-    auth_client: Client, user: User
-) -> None:
-    account = create_account(user)
-
-    response = get(auth_client, account_url(account.id))
-
-    assert response.json()["balance"] == "0.00"
-
-
 def test_balance_is_sum_of_transactions(auth_client: Client, user: User) -> None:
     account = create_account(user)
     create_transaction(account, amount="50.00")
@@ -628,6 +604,7 @@ def test_balance_is_sum_of_transactions(auth_client: Client, user: User) -> None
 @pytest.mark.parametrize(
     ("amounts", "expected_balance"),
     [
+        ([], "0.00"),
         (["25.00"], "25.00"),
         (["-25.00"], "-25.00"),
         (["0.01", "0.02"], "0.03"),
@@ -649,15 +626,6 @@ def test_balance_sums_amounts(
     response = get(auth_client, account_url(account.id))
 
     assert response.json()["balance"] == expected_balance
-
-
-def test_negative_balance_is_returned_as_is(auth_client: Client, user: User) -> None:
-    account = create_account(user)
-    create_transaction(account, amount="-20.00")
-
-    response = get(auth_client, account_url(account.id))
-
-    assert response.json()["balance"] == "-20.00"
 
 
 def test_update_account_returns_balance(auth_client: Client, user: User) -> None:

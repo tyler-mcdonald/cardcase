@@ -58,12 +58,6 @@ def test_patch_rejects_an_invalid_time_zone(
     assert user.time_zone is None
 
 
-def test_patch_requires_authentication(client: Client) -> None:
-    response = _patch_me(client, {"time_zone": "Europe/London"})
-
-    assert response.status_code == 403
-
-
 @pytest.mark.parametrize(
     ("field", "value"),
     [

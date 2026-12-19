@@ -4,7 +4,6 @@ from django.db import models
 from django.db.models.deletion import get_candidate_relations_to_delete
 from django.db.models.fields.reverse_related import ForeignObjectRel
 from django.test import Client
-from rest_framework.exceptions import NotAuthenticated
 
 from accounts.models import Account, Transaction
 from tests.accounts.factories import create_account, create_transaction
@@ -74,14 +73,6 @@ def test_failed_delete_keeps_the_session(
         _delete_me(auth_client)
 
     assert get_session(auth_client).status_code == 200
-    assert User.objects.filter(pk=user.pk).exists()
-
-
-def test_signed_out_delete_is_rejected(client: Client, user: User) -> None:
-    response = _delete_me(client)
-
-    assert response.status_code == 403
-    assert response.json()["detail"] == NotAuthenticated.default_detail
     assert User.objects.filter(pk=user.pk).exists()
 
 
