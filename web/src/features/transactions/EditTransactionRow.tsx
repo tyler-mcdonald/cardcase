@@ -1,8 +1,7 @@
 import type { AccountLabel } from "@/features/accounts/types";
 import { DeleteTransactionModal } from "./DeleteTransactionModal";
 import { TransactionEditorRow } from "./TransactionEditorRow";
-import type { TransactionField } from "./transaction-form";
-import type { Transaction } from "./types";
+import type { Transaction, TransactionField } from "./types";
 import { useTransactionEdit } from "./use-transaction-mutations";
 
 export function EditTransactionRow({

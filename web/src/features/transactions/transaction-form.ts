@@ -1,11 +1,6 @@
 import { localDateString, toTwoDecimalString } from "@/lib/format";
 import { splitSignedAmount } from "./format";
-import type {
-  Transaction,
-  TransactionField,
-  TransactionInput,
-  TransactionUpdate,
-} from "./types";
+import type { Transaction, TransactionInput, TransactionUpdate } from "./types";
 
 export type Amount = string | number;
 
@@ -16,8 +11,6 @@ export type TransactionFormValues = {
   outflow: Amount;
   inflow: Amount;
 };
-
-export type { TransactionField };
 
 function isPositive(amount: Amount): boolean {
   return Number(amount) > 0;

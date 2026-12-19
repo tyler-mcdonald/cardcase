@@ -7,8 +7,12 @@ import { COLUMN_COUNT, SKELETON_ROW_COUNT } from "./constants";
 import { EditTransactionRow } from "./EditTransactionRow";
 import classes from "./TransactionsTable.module.css";
 import { formatOutflowAndInflow } from "./format";
-import type { TransactionField } from "./transaction-form";
-import type { AccountLabelFor, EditTarget, Transaction } from "./types";
+import type {
+  AccountLabelFor,
+  EditTarget,
+  Transaction,
+  TransactionField,
+} from "./types";
 
 function TransactionsTableFrame({ children }: { children: ReactNode }) {
   return (
