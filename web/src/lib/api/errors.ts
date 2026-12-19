@@ -22,22 +22,121 @@ export class ApiError extends Error {
   }
 }
 
-type FieldErrorsBody = Record<string, string[] | undefined>;
+type FieldMessages = Record<string, string>;
+type FormFields = Readonly<Record<string, readonly string[]>>;
 
-export function apiFieldErrors(
-  error: unknown,
-  fields: readonly string[],
-): Record<string, string> {
-  if (!hasApiStatus(error, 400)) {
-    return {};
+export type ApiFormErrors = {
+  fieldErrors: FieldMessages;
+  formError: string | null;
+};
+
+const NO_ERRORS: ApiFormErrors = { fieldErrors: {}, formError: null };
+
+const GENERAL_ERROR_KEY = "non_field_errors";
+
+/** Whether a value is a plain object. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Parses a validation error body, keyed by field, into per-field messages and a general message. */
+export function parseApiErrors(error: unknown): ApiFormErrors {
+  if (!hasApiStatus(error, 400) || !isRecord(error.body)) {
+    return NO_ERRORS;
   }
-  const body = (error.body ?? {}) as FieldErrorsBody;
-  return Object.fromEntries(
-    fields.flatMap((field) => {
-      const message = body[field]?.[0];
-      return message ? [[field, message]] : [];
-    }),
+  const fieldErrors: FieldMessages = {};
+  let formError: string | null = null;
+  for (const [key, value] of Object.entries(error.body)) {
+    const message = Array.isArray(value) ? value[0] : value;
+    if (typeof message !== "string") {
+      continue;
+    }
+    if (key === GENERAL_ERROR_KEY) {
+      formError ??= message;
+    } else {
+      fieldErrors[key] = message;
+    }
+  }
+  return { fieldErrors, formError };
+}
+
+/** Lists an optional leading message followed by the rest. */
+function messageList(first: string | null, rest: string[]): string[] {
+  return first ? [first, ...rest] : rest;
+}
+
+/** Finds the form field an API field's error belongs to, by name or alias. */
+function formFieldFor(
+  apiField: string,
+  formFields: FormFields,
+): string | undefined {
+  if (Object.hasOwn(formFields, apiField)) {
+    return apiField;
+  }
+  return Object.keys(formFields).find((field) =>
+    formFields[field].includes(apiField),
   );
+}
+
+/** Keys messages by the form field they belong to, collecting those for fields the form doesn't show. */
+function splitByFormField(
+  apiFieldErrors: FieldMessages,
+  formFields: FormFields,
+): { fieldErrors: FieldMessages; otherMessages: string[] } {
+  const fieldErrors: FieldMessages = {};
+  const otherMessages: string[] = [];
+  for (const [apiField, message] of Object.entries(apiFieldErrors)) {
+    const field = formFieldFor(apiField, formFields);
+    if (field) {
+      fieldErrors[field] ??= message;
+    } else {
+      otherMessages.push(message);
+    }
+  }
+  return { fieldErrors, otherMessages };
+}
+
+/** Joins general messages, falling back to a generic message when no field shows an error either. */
+function generalFormError(
+  messages: string[],
+  hasFieldErrors: boolean,
+): string | null {
+  if (messages.length > 0) {
+    return messages.join(" ");
+  }
+  return hasFieldErrors ? null : GENERIC_ERROR;
+}
+
+/**
+ * Splits an API error into messages for the given form fields, each listing
+ * the API fields aliased to it, and one general
+ * message, which takes errors for fields the form doesn't show and falls back
+ * to a generic message.
+ */
+export function apiFormErrors(
+  error: unknown,
+  formFields: FormFields,
+): ApiFormErrors {
+  if (!error) {
+    return NO_ERRORS;
+  }
+  const parsed = parseApiErrors(error);
+  const { fieldErrors, otherMessages } = splitByFormField(
+    parsed.fieldErrors,
+    formFields,
+  );
+  const formError = generalFormError(
+    messageList(parsed.formError, otherMessages),
+    Object.keys(fieldErrors).length > 0,
+  );
+  return { fieldErrors, formError };
+}
+
+/** Lists every message in an API error, or a generic message when it has none. */
+export function apiErrorMessages(error: unknown): string[] {
+  const { fieldErrors, formError } = parseApiErrors(error);
+  const messages = messageList(formError, Object.values(fieldErrors));
+  return messages.length > 0 ? messages : [GENERIC_ERROR];
 }
 
 export function apiErrorMessage(

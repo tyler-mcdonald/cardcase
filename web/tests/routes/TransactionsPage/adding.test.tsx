@@ -235,6 +235,54 @@ it("shows an error and stays open when saving fails", async () => {
   expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
 });
 
+it("shows the API's validation errors in the row's error list", async () => {
+  mockedCreateTransaction.mockRejectedValueOnce(
+    new ApiError("Request failed (400)", {
+      status: 400,
+      body: {
+        amount: ["Ensure this value is less than or equal to 10000."],
+        non_field_errors: ["Account is closed."],
+      },
+    }),
+  );
+  await openNewTransactionForm();
+
+  await chooseAccount("Starbucks");
+  enterOutflow("5");
+  save();
+
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByText("Account is closed.")).toBeTruthy();
+  expect(
+    within(alert).getByText(
+      "Ensure this value is less than or equal to 10000.",
+    ),
+  ).toBeTruthy();
+});
+
+it("shows each repeated API validation error in the row's error list", async () => {
+  mockedCreateTransaction.mockRejectedValueOnce(
+    new ApiError("Request failed (400)", {
+      status: 400,
+      body: {
+        description: ["This field is required."],
+        occurred_on: ["This field is required."],
+      },
+    }),
+  );
+  const consoleError = vi.spyOn(console, "error");
+  await openNewTransactionForm();
+
+  await chooseAccount("Starbucks");
+  enterOutflow("5");
+  save();
+
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getAllByText("This field is required.")).toHaveLength(2);
+  expect(consoleError.mock.calls.flat().join("\n")).not.toContain("same key");
+  consoleError.mockRestore();
+});
+
 it("focuses the date when opened", async () => {
   await openNewTransactionForm();
 

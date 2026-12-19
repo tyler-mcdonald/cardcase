@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   apiErrorMessage,
-  apiFieldErrors,
+  apiErrorMessages,
+  apiFormErrors,
+  parseApiErrors,
   isClientError,
   ApiError,
   GENERIC_ERROR,
@@ -31,38 +33,99 @@ describe("apiErrorMessage", () => {
   });
 });
 
-describe("apiFieldErrors", () => {
-  it("maps each requested field to its first message", () => {
-    const error = new ApiError("Bad Request", {
-      status: 400,
-      body: {
-        name: ["Too long.", "Invalid."],
-        non_field_errors: ["Ignored."],
-      },
+function validationError(body: unknown) {
+  return new ApiError("Request failed (400)", { status: 400, body });
+}
+
+describe("parseApiErrors", () => {
+  it("parses a field map into field errors and a general error", () => {
+    const error = validationError({
+      name: ["Too long.", "Invalid."],
+      non_field_errors: ["You can only have up to 50 accounts."],
     });
 
-    expect(apiFieldErrors(error, ["name", "type"])).toEqual({
-      name: "Too long.",
+    expect(parseApiErrors(error)).toEqual({
+      fieldErrors: { name: "Too long." },
+      formError: "You can only have up to 50 accounts.",
     });
   });
 
-  it("is empty for a 400 without a body", () => {
-    expect(
-      apiFieldErrors(new ApiError("Bad Request", { status: 400 }), ["name"]),
-    ).toEqual({});
-  });
-
-  it("is empty for a non-400 API error", () => {
-    const error = new ApiError("Server Error", {
-      status: 500,
-      body: { name: ["Too long."] },
+  it("ignores a field map outside a validation error", () => {
+    const error = new ApiError("Request failed (404)", {
+      status: 404,
+      body: { detail: "Not found." },
     });
 
-    expect(apiFieldErrors(error, ["name"])).toEqual({});
+    expect(parseApiErrors(error)).toEqual({ fieldErrors: {}, formError: null });
   });
 
   it("is empty for a non-ApiError", () => {
-    expect(apiFieldErrors(new Error("boom"), ["name"])).toEqual({});
+    expect(parseApiErrors(new Error("boom"))).toEqual({
+      fieldErrors: {},
+      formError: null,
+    });
+  });
+});
+
+describe("apiFormErrors", () => {
+  it("keeps errors for the form's fields", () => {
+    const error = validationError({ name: ["Too long."] });
+
+    expect(apiFormErrors(error, { name: [] })).toEqual({
+      fieldErrors: { name: "Too long." },
+      formError: null,
+    });
+  });
+
+  it("shows an aliased field's error on its form field", () => {
+    const error = validationError({ initial_balance: ["Too large."] });
+
+    expect(apiFormErrors(error, { balance: ["initial_balance"] })).toEqual({
+      fieldErrors: { balance: "Too large." },
+      formError: null,
+    });
+  });
+
+  it("shows an error for a field the form doesn't show as the general error", () => {
+    const error = validationError({ name: ["Too long."], color: ["Invalid."] });
+
+    expect(apiFormErrors(error, { name: [] })).toEqual({
+      fieldErrors: { name: "Too long." },
+      formError: "Invalid.",
+    });
+  });
+
+  it("falls back to a generic general error", () => {
+    expect(
+      apiFormErrors(new ApiError("Server Error", { status: 500 }), {
+        name: [],
+      }),
+    ).toEqual({ fieldErrors: {}, formError: GENERIC_ERROR });
+  });
+
+  it("is empty without an error", () => {
+    expect(apiFormErrors(null, { name: [] })).toEqual({
+      fieldErrors: {},
+      formError: null,
+    });
+  });
+});
+
+describe("apiErrorMessages", () => {
+  it("lists the general error and each field error", () => {
+    const error = validationError({
+      amount: ["Too large."],
+      non_field_errors: ["Account is closed."],
+    });
+
+    expect(apiErrorMessages(error)).toEqual([
+      "Account is closed.",
+      "Too large.",
+    ]);
+  });
+
+  it("falls back to a generic message", () => {
+    expect(apiErrorMessages(new Error("boom"))).toEqual([GENERIC_ERROR]);
   });
 });
 

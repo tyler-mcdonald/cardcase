@@ -32,8 +32,8 @@ import { type SaveMutation, useTransactionForm } from "./use-transaction-form";
 function ErrorMessages({ messages }: { messages: string[] }) {
   return (
     <Stack gap={2} role={messages.length > 0 ? "alert" : undefined}>
-      {messages.map((message) => (
-        <Text key={message} size="sm" c="red">
+      {messages.map((message, index) => (
+        <Text key={`${index}-${message}`} size="sm" c="red">
           {message}
         </Text>
       ))}
