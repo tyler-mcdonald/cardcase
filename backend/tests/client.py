@@ -12,14 +12,6 @@ def page_size() -> int:
     return cast(int, settings.REST_FRAMEWORK["PAGE_SIZE"])
 
 
-class ClientFactory(Protocol):
-    """Makes a test client, enforcing CSRF checks unless told not to."""
-
-    def __call__(
-        self, *, csrf_checks: bool = True, headers: dict[str, str] | None = None
-    ) -> Client: ...
-
-
 class ApiResponse(Protocol):
     """The parts of a test client response the API tests read."""
 

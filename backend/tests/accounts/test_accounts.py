@@ -4,8 +4,10 @@ from decimal import Decimal
 
 import pytest
 import time_machine
-from django.db import DatabaseError
+from django.conf import settings
+from django.db import DatabaseError, connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from accounts.models import (
@@ -32,14 +34,14 @@ from tests.accounts.urls import (
     transaction_detail_url,
     transaction_list_url,
 )
-from tests.assertions import assert_constant_query_count, assert_two_pages
-from tests.client import API_BASE, ClientFactory, csrf_token, page_size
+from tests.assertions import assert_two_pages
+from tests.client import API_BASE, csrf_token, page_size
 from tests.concurrency import send_concurrently
 from users.models import User
 
 pytestmark = pytest.mark.django_db
 
-DEFAULT_PAGE_SIZE = page_size()
+DEFAULT_PAGE_SIZE = settings.REST_FRAMEWORK["PAGE_SIZE"]
 
 
 def test_create_account_success(auth_client: Client, user: User) -> None:
@@ -125,10 +127,14 @@ def test_create_account_with_zero_or_omitted_initial_balance_creates_no_transact
     assert not Transaction.objects.filter(account_id=response.json()["id"]).exists()
 
 
-@pytest.mark.usefixtures("fail_transaction_create")
 def test_create_account_is_rolled_back_when_initial_transaction_fails(
-    auth_client: Client, user: User
+    auth_client: Client, user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    def fail(*args: object, **kwargs: object) -> None:
+        raise DatabaseError("boom")
+
+    monkeypatch.setattr(Transaction.objects, "create", fail)
+
     with pytest.raises(DatabaseError):
         post(auth_client, ACCOUNTS_URL, {**ACCOUNT_PAYLOAD, "initial_balance": "10.00"})
 
@@ -184,12 +190,10 @@ def test_create_account_at_limit_is_rejected(auth_client: Client, user: User) ->
 
 
 @pytest.mark.django_db(transaction=True)
-def test_concurrent_creates_do_not_exceed_limit(
-    make_client: ClientFactory, user: User
-) -> None:
+def test_concurrent_creates_do_not_exceed_limit(user: User) -> None:
     create_accounts(user, MAX_ACCOUNTS_PER_USER - 1)
 
-    responses = send_concurrently(make_client, user, [post_account, post_account])
+    responses = send_concurrently(user, [post_account, post_account])
 
     assert sorted(response.status_code for response in responses) == [201, 400]
     assert Account.objects.filter(user=user).count() == MAX_ACCOUNTS_PER_USER
@@ -778,11 +782,15 @@ def test_update_balance_saves_other_fields_together(
     assert response.json()["balance"] == "10.00"
 
 
-@pytest.mark.usefixtures("fail_transaction_create")
 def test_update_is_rolled_back_when_balance_adjustment_fails(
-    auth_client: Client, user: User
+    auth_client: Client, user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     account = create_account(user, name="Amazon")
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise DatabaseError("boom")
+
+    monkeypatch.setattr(Transaction.objects, "create", fail)
 
     with pytest.raises(DatabaseError):
         patch(auth_client, account_url(account.id), {"balance": "10.00", "name": "New"})
@@ -792,14 +800,11 @@ def test_update_is_rolled_back_when_balance_adjustment_fails(
 
 
 @pytest.mark.django_db(transaction=True)
-def test_concurrent_balance_updates_do_not_lose_an_update(
-    make_client: ClientFactory, user: User
-) -> None:
+def test_concurrent_balance_updates_do_not_lose_an_update(user: User) -> None:
     account = create_account(user)
     path = account_url(account.id)
 
     responses = send_concurrently(
-        make_client,
         user,
         [
             lambda client: patch(client, path, {"balance": "10.00"}),
@@ -869,10 +874,12 @@ def test_list_balance_avoids_n_plus_one_queries(
     auth_client: Client, user: User
 ) -> None:
     create_transaction(create_account(user))
+    with CaptureQueriesContext(connection) as one_account:
+        get(auth_client, ACCOUNTS_URL)
 
-    def add_accounts() -> None:
-        """Add accounts that each have a transaction."""
-        for _ in range(5):
-            create_transaction(create_account(user))
+    for _ in range(5):
+        create_transaction(create_account(user))
+    with CaptureQueriesContext(connection) as many_accounts:
+        get(auth_client, ACCOUNTS_URL)
 
-    assert_constant_query_count(lambda: get(auth_client, ACCOUNTS_URL), add_accounts)
+    assert len(many_accounts) == len(one_account)

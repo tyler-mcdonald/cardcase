@@ -7,7 +7,7 @@ from typing import Any
 from django.db import connection
 from django.test import Client
 
-from tests.client import ApiResponse, ClientFactory, csrf_token
+from tests.client import ApiResponse, csrf_token
 from users.models import User
 
 SLOW_QUERY_SECONDS = 0.02
@@ -26,12 +26,10 @@ def _slow_query(
 
 
 def send_concurrently(
-    make_client: ClientFactory,
-    user: User,
-    requests: Sequence[Callable[[Client], ApiResponse]],
+    user: User, requests: Sequence[Callable[[Client], ApiResponse]]
 ) -> list[ApiResponse]:
     """Send each request as the user from its own thread and DB connection at once."""
-    clients = [make_client() for _ in requests]
+    clients = [Client(enforce_csrf_checks=True) for _ in requests]
     for client in clients:
         client.force_login(user)
         csrf_token(client)

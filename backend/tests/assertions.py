@@ -1,9 +1,6 @@
-from collections.abc import Callable
 from typing import Any
 
-from django.db import connection
 from django.test import Client
-from django.test.utils import CaptureQueriesContext
 
 from tests.client import api, page_size, results
 
@@ -31,15 +28,3 @@ def assert_two_pages(client: Client, path: str, total: int) -> list[dict[str, An
     assert page_2.json()["next"] is None
 
     return results(page_1) + results(page_2)
-
-
-def assert_constant_query_count(
-    make_request: Callable[[], object], add_rows: Callable[[], object]
-) -> None:
-    """Assert `make_request` runs as many queries after `add_rows` as before it."""
-    with CaptureQueriesContext(connection) as before:
-        make_request()
-    add_rows()
-    with CaptureQueriesContext(connection) as after:
-        make_request()
-    assert len(after) == len(before)

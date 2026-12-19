@@ -1,5 +1,7 @@
 import pytest
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 
 from accounts.models import Account
 from tests.accounts.client import get
@@ -9,7 +11,7 @@ from tests.accounts.factories import (
     create_transactions,
 )
 from tests.accounts.urls import TRANSACTIONS_URL
-from tests.assertions import assert_constant_query_count, assert_two_pages
+from tests.assertions import assert_two_pages
 from tests.client import ids, page_size, result_ids, results
 from users.models import User
 
@@ -150,13 +152,13 @@ def test_list_filtered_by_account_is_paginated(auth_client: Client, user: User) 
 def test_list_avoids_n_plus_one_queries(auth_client: Client, user: User) -> None:
     account = create_account(user)
     create_transaction(account)
+    with CaptureQueriesContext(connection) as one_transaction:
+        get(auth_client, TRANSACTIONS_URL)
 
-    def add_transactions() -> None:
-        """Add transactions across new and existing accounts."""
-        for _ in range(5):
-            create_transaction(create_account(user))
-            create_transaction(account)
+    for _ in range(5):
+        create_transaction(create_account(user))
+        create_transaction(account)
+    with CaptureQueriesContext(connection) as many_transactions:
+        get(auth_client, TRANSACTIONS_URL)
 
-    assert_constant_query_count(
-        lambda: get(auth_client, TRANSACTIONS_URL), add_transactions
-    )
+    assert len(many_transactions) == len(one_transaction)
