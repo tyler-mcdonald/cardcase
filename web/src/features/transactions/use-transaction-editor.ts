@@ -6,10 +6,15 @@ type NewTransactionEditor = {
   key: number;
   asModal: boolean;
 };
-type EditTransactionRowEditor = { kind: "edit"; asModal: false } & EditTarget;
+type EditTransactionInlineEditor = {
+  kind: "edit";
+  asModal: false;
+} & EditTarget;
 type EditTransactionModalEditor = { kind: "edit"; asModal: true; id: string };
 type Editor =
-  NewTransactionEditor | EditTransactionRowEditor | EditTransactionModalEditor;
+  | NewTransactionEditor
+  | EditTransactionInlineEditor
+  | EditTransactionModalEditor;
 
 /** True when the row being edited is no longer on the loaded page. */
 function isEditedRowGone(
