@@ -1,33 +1,15 @@
-import { useEffect, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Button, Stack, Text, Title } from "@mantine/core";
 import { AccountSelect } from "@/features/accounts/AccountSelect";
-import { hasAccount } from "@/features/accounts/lookup";
-import { allAccountsQuery } from "@/features/accounts/queries";
-import type { Account } from "@/features/accounts/types";
-import { accountLabeler } from "@/features/accounts/labels";
+import { useAccountFilter } from "@/features/accounts/use-account-filter";
 import { LoadErrorAlert } from "@/components/LoadErrorAlert";
 import { Pager } from "@/components/Pager";
 import { EditTransactionModal } from "@/features/transactions/EditTransactionModal";
 import { NewTransactionModal } from "@/features/transactions/NewTransactionModal";
-import { NewTransactionRow } from "@/features/transactions/NewTransactionRow";
-import {
-  TransactionsList,
-  TransactionsListSkeleton,
-} from "@/features/transactions/TransactionsList";
-import {
-  TransactionsTable,
-  TransactionsTableSkeleton,
-} from "@/features/transactions/TransactionsTable";
+import { TransactionsView } from "@/features/transactions/TransactionsView";
 import {
   transactionsQuery,
   useIsSavingTransaction,
 } from "@/features/transactions/queries";
-import type {
-  AccountLabelFor,
-  EditTarget,
-  Transaction,
-} from "@/features/transactions/types";
 import { useTransactionEditor } from "@/features/transactions/use-transaction-editor";
 import { useTransactionFilters } from "@/features/transactions/use-transaction-filters";
 import { useIsMobile } from "@/lib/hooks/use-is-mobile";
@@ -40,26 +22,6 @@ function isPageEmpty(
   isAddingRow: boolean,
 ): boolean {
   return transactions?.length === 0 && !isAddingRow;
-}
-
-// True when the accounts have loaded and `id` isn't one of them, e.g. a stale
-// link to a deleted account.
-function isUnknownAccount(
-  accounts: Account[] | undefined,
-  id: string | undefined,
-): boolean {
-  return (
-    accounts !== undefined && id !== undefined && !hasAccount(accounts, id)
-  );
-}
-
-// The filtered account's id, once it's confirmed to be one of the user's
-// accounts; new transactions default to it.
-function knownAccountId(
-  accounts: Account[] | undefined,
-  id: string | undefined,
-): string | undefined {
-  return accounts && id && hasAccount(accounts, id) ? id : undefined;
 }
 
 // A filtered page waits for accounts so the new row can default to the filter.
@@ -85,78 +47,6 @@ function EmptyTransactions({ filtered }: { filtered: boolean }) {
   );
 }
 
-/** The desktop transactions table, with its inline new and edit rows. */
-function DesktopTransactions({
-  isPending,
-  transactions,
-  accountLabel,
-  editRow,
-  newRowKey,
-  filteredAccountId,
-  onEdit,
-  onEditorClose,
-}: {
-  isPending: boolean;
-  transactions: Transaction[] | undefined;
-  accountLabel: AccountLabelFor;
-  editRow: EditTarget | null;
-  newRowKey: number | undefined;
-  filteredAccountId: string | undefined;
-  onEdit?: (target: EditTarget) => void;
-  onEditorClose: () => void;
-}) {
-  if (isPending) {
-    return <TransactionsTableSkeleton />;
-  }
-  if (!transactions) {
-    return null;
-  }
-  return (
-    <TransactionsTable
-      transactions={transactions}
-      accountLabel={accountLabel}
-      editTarget={editRow}
-      onEdit={onEdit}
-      onEditClose={onEditorClose}
-      newRow={
-        newRowKey !== undefined && (
-          <NewTransactionRow
-            key={newRowKey}
-            accountId={filteredAccountId}
-            onClose={onEditorClose}
-          />
-        )
-      }
-    />
-  );
-}
-
-function MobileTransactions({
-  isPending,
-  transactions,
-  accountLabel,
-  onSelect,
-}: {
-  isPending: boolean;
-  transactions: Transaction[] | undefined;
-  accountLabel: AccountLabelFor;
-  onSelect: (transaction: Transaction) => void;
-}) {
-  if (isPending) {
-    return <TransactionsListSkeleton />;
-  }
-  if (!transactions) {
-    return null;
-  }
-  return (
-    <TransactionsList
-      transactions={transactions}
-      accountLabel={accountLabel}
-      onSelect={onSelect}
-    />
-  );
-}
-
 export function TransactionsPage() {
   const { page, goToPage } = usePageParam();
   const isMobile = useIsMobile();
@@ -164,25 +54,10 @@ export function TransactionsPage() {
   const { data, loadError, isPending, isFetching, refetch } = usePaginatedQuery(
     (page) => transactionsQuery({ page, ...filters }),
   );
-  const {
-    data: accounts,
-    isPending: isAccountsPending,
-    isSuccess: isAccountsLoaded,
-    isFetching: isAccountsFetching,
-  } = useQuery(allAccountsQuery());
-  const accountLabel = useMemo(() => accountLabeler(accounts), [accounts]);
-  const filteredAccountId = knownAccountId(accounts, filters.account);
-  // Only a settled, successful fetch can rule the filter out: cached accounts
-  // shown during a refetch may predate the filtered account.
-  const isFilterUnknown =
-    isAccountsLoaded &&
-    !isAccountsFetching &&
-    isUnknownAccount(accounts, filters.account);
-  useEffect(() => {
-    if (isFilterUnknown) {
-      setFilters({ account: undefined }, { replace: true });
-    }
-  }, [isFilterUnknown, setFilters]);
+  const accountFilter = useAccountFilter({
+    accountId: filters.account,
+    onUnknown: () => setFilters({ account: undefined }, { replace: true }),
+  });
   const isSaving = useIsSavingTransaction();
   const editor = useTransactionEditor({
     transactions: data?.items,
@@ -193,12 +68,11 @@ export function TransactionsPage() {
   const isAddEnabled = canAddTransaction({
     isLoaded: data !== undefined,
     isFiltered: filters.account !== undefined,
-    isAccountsPending,
+    isAccountsPending: accountFilter.isAccountsPending,
     isSaving,
   });
   const isEmpty = isPageEmpty(data?.items, editor.newRowKey !== undefined);
   const transactions = isEmpty ? undefined : data?.items;
-  const showList = isMobile && !editor.isEditingInRow;
 
   /** Sets or clears the account filter. */
   function filterByAccount(accountId: string | null) {
@@ -225,6 +99,7 @@ export function TransactionsPage() {
           searchable
           clearable
           clearButtonProps={{ "aria-label": "Clear account filter" }}
+          labels={accountFilter.labels}
           value={filters.account ?? null}
           onChange={filterByAccount}
           disabled={isSaving}
@@ -246,30 +121,24 @@ export function TransactionsPage() {
         <EmptyTransactions filtered={filters.account !== undefined} />
       )}
 
-      {showList ? (
-        <MobileTransactions
-          isPending={isPending}
-          transactions={transactions}
-          accountLabel={accountLabel}
-          onSelect={editor.openEditModal}
-        />
-      ) : (
-        <DesktopTransactions
-          isPending={isPending}
-          transactions={transactions}
-          accountLabel={accountLabel}
-          editRow={editor.editRow}
-          newRowKey={editor.newRowKey}
-          filteredAccountId={filteredAccountId}
-          onEdit={editor.canEdit ? editor.openEditRow : undefined}
-          onEditorClose={editor.close}
-        />
-      )}
+      <TransactionsView
+        isMobile={isMobile}
+        isEditingInRow={editor.isEditingInRow}
+        isPending={isPending}
+        transactions={transactions}
+        accountLabel={accountFilter.accountLabel}
+        editRow={editor.editRow}
+        newRowKey={editor.newRowKey}
+        newRowAccountId={accountFilter.knownAccountId}
+        onEdit={editor.canEdit ? editor.openEditRow : undefined}
+        onSelect={editor.openEditModal}
+        onEditorClose={editor.close}
+      />
 
       {editor.newModal && (
         <NewTransactionModal
           key={editor.newModal.key}
-          accountId={filteredAccountId}
+          accountId={accountFilter.knownAccountId}
           onClose={editor.close}
         />
       )}
@@ -278,7 +147,9 @@ export function TransactionsPage() {
         <EditTransactionModal
           key={editor.editedTransaction.id}
           transaction={editor.editedTransaction}
-          accountLabel={accountLabel(editor.editedTransaction.account)}
+          accountLabel={accountFilter.accountLabel(
+            editor.editedTransaction.account,
+          )}
           onClose={editor.close}
         />
       )}

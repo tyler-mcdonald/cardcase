@@ -77,8 +77,8 @@ export function accountLabels(accounts: Account[]): Map<string, AccountLabel> {
   return new Map(groupBySameName(accounts).flatMap(labelGroup));
 }
 
-export function accountLabeler(accounts: Account[] | undefined) {
-  const labels = accounts && accountLabels(accounts);
+/** Looks up an account's label, falling back to its name when it has none. */
+export function accountLabeler(labels: Map<string, AccountLabel> | undefined) {
   return (account: Pick<Account, "id" | "name">): AccountLabel =>
     labels?.get(account.id) ?? { name: account.name };
 }
